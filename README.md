@@ -47,7 +47,7 @@ It follows the composition in [draft-ietf-wimse-aims](https://datatracker.ietf.o
 cargo install visado
 ```
 
-Signed binaries for Linux and macOS (x86-64 and arm64), with an SPDX SBOM and SLSA provenance, are on the [releases page](https://github.com/dyokto/visado/releases). The library crates are on [crates.io](https://crates.io/search?q=visado).
+Signed binaries for Linux and macOS (x86-64 and arm64), with an SPDX SBOM and SLSA provenance, are on the [releases page](https://github.com/dyokto/visado/releases). The library crates are on [crates.io](https://crates.io/search?q=visado). The container image is `ghcr.io/dyokto/visado:<version>` (linux/amd64 and linux/arm64), signed with cosign.
 
 ## Try it
 

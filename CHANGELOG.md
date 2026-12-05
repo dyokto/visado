@@ -4,6 +4,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+
+- A server container image, `ghcr.io/dyokto/visado:<version>` for linux/amd64 and linux/arm64, built by the new `container` workflow on each tag, signed with cosign (keyless) and with build provenance attached.
+- `examples/agentgateway`: Keycloak, agentgateway, visado and OPA in seven containers, with `demo.sh` and a CI job.
+
 ## [0.5.0] - 2026-12-04
 
 ### Added
