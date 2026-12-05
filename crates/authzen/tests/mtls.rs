@@ -230,3 +230,22 @@ fn a_ca_file_without_certificates_is_refused() {
         .unwrap_err();
     assert!(matches!(err, PdpError::Unavailable(_)), "{err:?}");
 }
+
+#[test]
+fn a_key_that_does_not_match_names_the_cause() {
+    let ca = Ca::new();
+    let (cert, _) = ca.issue_der("visado");
+    let (_, other_key) = ca.issue_der("visado");
+    let mut identity = pem("CERTIFICATE", &cert);
+    identity.extend(pem("PRIVATE KEY", &other_key));
+    let tls = PdpTls {
+        ca_pem: Some(ca.pem()),
+        identity_pem: Some(identity),
+    };
+    let Err(PdpError::Unavailable(message)) =
+        HttpPdp::new_with_tls("https://localhost/x", Duration::from_secs(1), &tls)
+    else {
+        panic!("a mismatched key must not build a client");
+    };
+    assert!(message.len() > "pdp tls: builder error".len(), "{message}");
+}

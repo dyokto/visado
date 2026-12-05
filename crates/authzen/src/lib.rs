@@ -242,8 +242,24 @@ impl HttpPdp {
     ///
     /// [`PdpError::Unavailable`] if the HTTP client cannot be built.
     pub fn new(endpoint: impl Into<String>, timeout: Duration) -> Result<Self, PdpError> {
+        Self::new_with_tls(endpoint, timeout, &PdpTls::default())
+    }
+
+    /// Like [`HttpPdp::new`], connecting with `tls` from the start. With a
+    /// `ca_file` the system roots are never loaded, so this works where the
+    /// host has none.
+    ///
+    /// # Errors
+    ///
+    /// [`PdpError::Unavailable`] if the HTTP client cannot be built or a
+    /// certificate or key does not parse.
+    pub fn new_with_tls(
+        endpoint: impl Into<String>,
+        timeout: Duration,
+        tls: &PdpTls,
+    ) -> Result<Self, PdpError> {
         Ok(Self {
-            client: Arc::new(RwLock::new(build_client(timeout, &PdpTls::default())?)),
+            client: Arc::new(RwLock::new(build_client(timeout, tls)?)),
             timeout,
             endpoint: endpoint.into(),
             bearer: None,
@@ -442,7 +458,18 @@ pub fn metadata_url(pdp: &str) -> Option<String> {
 }
 
 fn build_client(timeout: Duration, tls: &PdpTls) -> Result<reqwest::Client, PdpError> {
-    let tls_error = |e: reqwest::Error| PdpError::Unavailable(format!("pdp tls: {e}"));
+    // reqwest's Display says only "builder error"; the cause (a key that
+    // does not match, a PEM that does not parse) is in the source chain.
+    let tls_error = |e: reqwest::Error| {
+        let mut message = format!("pdp tls: {e}");
+        let mut source = std::error::Error::source(&e);
+        while let Some(cause) = source {
+            message.push_str(": ");
+            message.push_str(&cause.to_string());
+            source = cause.source();
+        }
+        PdpError::Unavailable(message)
+    };
     let mut builder = client_builder()
         .timeout(timeout)
         .redirect(reqwest::redirect::Policy::none());
@@ -458,9 +485,7 @@ fn build_client(timeout: Duration, tls: &PdpTls) -> Result<reqwest::Client, PdpE
     if let Some(identity) = &tls.identity_pem {
         builder = builder.identity(reqwest::Identity::from_pem(identity).map_err(tls_error)?);
     }
-    builder
-        .build()
-        .map_err(|e| PdpError::Unavailable(e.to_string()))
+    builder.build().map_err(tls_error)
 }
 
 fn client_builder() -> reqwest::ClientBuilder {

@@ -58,7 +58,7 @@ impl PdpTlsFiles {
             Ok(next) if next == current => return current,
             Ok(next) => next,
             Err(e) => {
-                tracing::warn!(error = %e, "pdp tls files could not be read; keeping the current ones");
+                tracing::warn!(error = %e, files = ?self, "pdp tls files could not be read; keeping the current ones");
                 return current;
             }
         };
@@ -68,7 +68,7 @@ impl PdpTlsFiles {
                 next
             }
             Err(e) => {
-                tracing::warn!(error = %e, "pdp tls files do not parse; keeping the current ones");
+                tracing::warn!(error = %e, files = ?self, "pdp tls files do not parse; keeping the current ones");
                 current
             }
         }
