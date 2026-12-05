@@ -2526,6 +2526,8 @@ name = "visado-authzen"
 version = "0.5.0"
 dependencies = [
  "axum",
+ "base64 0.23.1",
+ "rcgen",
  "reqwest",
  "rustls",
  "serde",

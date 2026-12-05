@@ -10,6 +10,7 @@
 //! agent, and `context.principal` is who it acts for.
 
 use std::future::Future;
+use std::sync::{Arc, PoisonError, RwLock};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -187,10 +188,37 @@ pub trait Pdp: Send + Sync {
     ) -> impl Future<Output = Result<Decision, PdpError>> + Send;
 }
 
+/// TLS settings for the connection to the PDP.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct PdpTls {
+    /// PEM CA certificates. When set, the PDP's certificate must chain to one
+    /// of these, and the system roots are not used.
+    pub ca_pem: Option<Vec<u8>>,
+    /// A PEM client certificate chain followed by its private key, presented
+    /// to the PDP (mutual TLS).
+    pub identity_pem: Option<Vec<u8>>,
+}
+
+impl std::fmt::Debug for PdpTls {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PdpTls")
+            .field("ca_pem", &self.ca_pem.as_ref().map(Vec::len))
+            .field(
+                "identity_pem",
+                &self.identity_pem.as_ref().map(|_| "<redacted>"),
+            )
+            .finish()
+    }
+}
+
 /// A PDP reached over HTTP.
+///
+/// Clones share one HTTP client, so [`HttpPdp::reload_tls`] on any clone
+/// changes the client every clone uses.
 #[derive(Clone)]
 pub struct HttpPdp {
-    client: reqwest::Client,
+    client: Arc<RwLock<reqwest::Client>>,
+    timeout: Duration,
     endpoint: String,
     bearer: Option<String>,
     context_in_subject: bool,
@@ -214,17 +242,52 @@ impl HttpPdp {
     ///
     /// [`PdpError::Unavailable`] if the HTTP client cannot be built.
     pub fn new(endpoint: impl Into<String>, timeout: Duration) -> Result<Self, PdpError> {
-        let client = client_builder()
-            .timeout(timeout)
-            .redirect(reqwest::redirect::Policy::none())
-            .build()
-            .map_err(|e| PdpError::Unavailable(e.to_string()))?;
+        Self::new_with_tls(endpoint, timeout, &PdpTls::default())
+    }
+
+    /// Like [`HttpPdp::new`], connecting with `tls` from the start. With a
+    /// `ca_file` the system roots are never loaded, so this works where the
+    /// host has none.
+    ///
+    /// # Errors
+    ///
+    /// [`PdpError::Unavailable`] if the HTTP client cannot be built or a
+    /// certificate or key does not parse.
+    pub fn new_with_tls(
+        endpoint: impl Into<String>,
+        timeout: Duration,
+        tls: &PdpTls,
+    ) -> Result<Self, PdpError> {
         Ok(Self {
-            client,
+            client: Arc::new(RwLock::new(build_client(timeout, tls)?)),
+            timeout,
             endpoint: endpoint.into(),
             bearer: None,
             context_in_subject: false,
         })
+    }
+
+    /// Connects to the PDP with `tls`.
+    ///
+    /// # Errors
+    ///
+    /// [`PdpError::Unavailable`] if a certificate or key does not parse.
+    pub fn with_tls(self, tls: &PdpTls) -> Result<Self, PdpError> {
+        self.reload_tls(tls)?;
+        Ok(self)
+    }
+
+    /// Replaces the TLS settings for later requests, such as a renewed client
+    /// certificate. Requests already sent finish on the old connection. On an
+    /// error the current settings stay.
+    ///
+    /// # Errors
+    ///
+    /// [`PdpError::Unavailable`] if a certificate or key does not parse.
+    pub fn reload_tls(&self, tls: &PdpTls) -> Result<(), PdpError> {
+        let client = build_client(self.timeout, tls)?;
+        *self.client.write().unwrap_or_else(PoisonError::into_inner) = client;
+        Ok(())
     }
 
     /// Authenticates to the PDP with a bearer token.
@@ -270,8 +333,12 @@ impl Pdp for HttpPdp {
         } else {
             request
         };
-        let mut http = self
+        let client = self
             .client
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        let mut http = client
             .post(&self.endpoint)
             .header("X-Request-ID", request_id)
             .json(request);
@@ -388,6 +455,37 @@ pub fn metadata_url(pdp: &str) -> Option<String> {
     origin.push_str("/.well-known/authzen-configuration");
     origin.push_str(path);
     Some(origin)
+}
+
+fn build_client(timeout: Duration, tls: &PdpTls) -> Result<reqwest::Client, PdpError> {
+    // reqwest's Display says only "builder error"; the cause (a key that
+    // does not match, a PEM that does not parse) is in the source chain.
+    let tls_error = |e: reqwest::Error| {
+        let mut message = format!("pdp tls: {e}");
+        let mut source = std::error::Error::source(&e);
+        while let Some(cause) = source {
+            message.push_str(": ");
+            message.push_str(&cause.to_string());
+            source = cause.source();
+        }
+        PdpError::Unavailable(message)
+    };
+    let mut builder = client_builder()
+        .timeout(timeout)
+        .redirect(reqwest::redirect::Policy::none());
+    if let Some(ca) = &tls.ca_pem {
+        let roots = reqwest::Certificate::from_pem_bundle(ca).map_err(tls_error)?;
+        if roots.is_empty() {
+            return Err(PdpError::Unavailable(
+                "pdp tls: the CA file holds no certificate".into(),
+            ));
+        }
+        builder = builder.tls_certs_only(roots);
+    }
+    if let Some(identity) = &tls.identity_pem {
+        builder = builder.identity(reqwest::Identity::from_pem(identity).map_err(tls_error)?);
+    }
+    builder.build().map_err(tls_error)
 }
 
 fn client_builder() -> reqwest::ClientBuilder {

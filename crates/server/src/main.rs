@@ -17,6 +17,7 @@
 mod chain_view;
 mod config;
 mod grpc;
+mod pdp_tls;
 mod ssf;
 mod status;
 
@@ -134,13 +135,21 @@ async fn serve(loaded: config::Loaded) -> Result<(), String> {
     if let Some(status) = loaded.asor_status {
         status.spawn()?;
     }
-    let mut pdp =
-        HttpPdp::new(&loaded.pdp_endpoint, loaded.pdp_timeout).map_err(|e| e.to_string())?;
+    let tls = loaded
+        .pdp_tls
+        .as_ref()
+        .map(|(_, tls)| tls.clone())
+        .unwrap_or_default();
+    let mut pdp = HttpPdp::new_with_tls(&loaded.pdp_endpoint, loaded.pdp_timeout, &tls)
+        .map_err(|e| e.to_string())?;
     if let Some(token) = loaded.pdp_bearer {
         pdp = pdp.with_bearer(token);
     }
     if loaded.pdp_context_in_subject {
         pdp = pdp.with_context_in_subject();
+    }
+    if let Some((files, tls)) = loaded.pdp_tls {
+        files.spawn_reload(pdp.clone(), tls);
     }
 
     let mut jwk = serde_json::to_value(&loaded.public_jwk).map_err(|e| e.to_string())?;
