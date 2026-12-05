@@ -122,6 +122,7 @@ To be proposed to the AuthZEN WG once it works end to end.
 - `X-Request-ID` is set to the `txn` value and checked in the echo.
 - Timeouts, transport errors, non-200 responses or a non-boolean `decision` all deny.
 - The PDP endpoint must be `https` or a loopback `http` address: whoever answers it decides the request. `[pdp] allow_insecure_http = true` allows plain `http` to another host, for a network nothing else can reach, and logs a warning at startup. `bearer_env` always needs `https` or loopback. The endpoint, the OTLP endpoint and the status list URIs must not carry `user:password@`; the startup log names the PDP by `scheme://host:port` only.
+- `[pdp] ca_file` makes the PDP's certificate chain to that CA bundle instead of the system roots, and `client_cert_file` with `client_key_file` presents a client certificate (mutual TLS), for a PDP such as omega under `--require-auth`. Both need an `https` endpoint. The files are read at startup and every 30 seconds after, so a renewed X.509-SVID takes over without a restart; a file that cannot be read or parsed keeps the current ones and logs a warning.
 - `[pdp] context_in_subject` also copies the `context` members into `subject.properties`, for PDPs that do not pass `context` to the policy (Cerbos).
 
 ### 5. Mint the Transaction Token

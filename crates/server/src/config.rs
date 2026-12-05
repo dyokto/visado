@@ -7,12 +7,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use serde::Deserialize;
+use visado_authzen::PdpTls;
 use visado_chain_aat::{Limits, Policy, TrustAnchor, Verifier};
 use visado_credentials::{Authenticator, JwtBundle, Nonces, OAuthIssuer, WitIssuer, X509Bundle};
 use visado_extauthz::GateConfig;
 use visado_txn_token::{Scope, TxnSigningKey};
 use wimsey_jose::{Jwk, PrivateJwk, VerifyingKey};
 
+use crate::pdp_tls::PdpTlsFiles;
 use crate::ssf::{Delivery, SsfRuntime, Stream};
 use crate::status::{Source, StatusRefresh};
 
@@ -553,6 +555,38 @@ pub struct PdpConfig {
     /// can reach. Logged as a warning at startup.
     #[serde(default)]
     pub allow_insecure_http: bool,
+    /// PEM CA bundle the PDP's certificate must chain to, in place of the
+    /// system roots.
+    #[serde(default)]
+    pub ca_file: Option<PathBuf>,
+    /// PEM client certificate (chain) presented to the PDP, such as an
+    /// X.509-SVID. Needs `client_key_file`.
+    #[serde(default)]
+    pub client_cert_file: Option<PathBuf>,
+    /// The private key for `client_cert_file`.
+    #[serde(default)]
+    pub client_key_file: Option<PathBuf>,
+}
+
+impl PdpConfig {
+    /// The TLS files, if any are set, relative to `base`, and what they
+    /// hold now.
+    fn tls(&self, base: &Path) -> Result<Option<(PdpTlsFiles, PdpTls)>, String> {
+        if self.ca_file.is_none() && self.client_cert_file.is_none() {
+            return Ok(None);
+        }
+        let join = |file: &PathBuf| base.join(file);
+        let files = PdpTlsFiles {
+            ca: self.ca_file.as_ref().map(join),
+            identity: self
+                .client_cert_file
+                .as_ref()
+                .map(join)
+                .zip(self.client_key_file.as_ref().map(join)),
+        };
+        let tls = files.read()?;
+        Ok(Some((files, tls)))
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -639,6 +673,8 @@ pub struct Loaded {
     pub pdp_timeout: Duration,
     pub pdp_bearer: Option<String>,
     pub pdp_context_in_subject: bool,
+    /// `[pdp]` TLS files, and what they held at startup.
+    pub pdp_tls: Option<(PdpTlsFiles, PdpTls)>,
     /// The PDP endpoint is plain `http` to another host
     /// (`pdp.allow_insecure_http`).
     pub pdp_insecure_http: bool,
@@ -742,6 +778,14 @@ impl Config {
             if self.pdp.bearer_env.is_some() {
                 return Err("pdp.bearer_env needs an https endpoint (or loopback)".into());
             }
+        }
+        if self.pdp.client_cert_file.is_some() != self.pdp.client_key_file.is_some() {
+            return Err("pdp.client_cert_file and pdp.client_key_file go together".into());
+        }
+        let pdp_tls = self.pdp.ca_file.is_some() || self.pdp.client_cert_file.is_some();
+        if pdp_tls && !reqwest::Url::parse(&self.pdp.endpoint).is_ok_and(|u| u.scheme() == "https")
+        {
+            return Err("pdp.ca_file and pdp.client_cert_file need an https endpoint".into());
         }
         let mut domains = BTreeSet::new();
         for issuer in &self.wit_issuers {
@@ -963,6 +1007,7 @@ impl Config {
             Some(name) => Some(std::env::var(name).map_err(|_| format!("{name} is not set"))?),
             None => None,
         };
+        let pdp_tls = self.pdp.tls(base)?;
         let default_scope = Scope::parse(&self.default_scope);
         if default_scope.is_empty() {
             return Err("default_scope is empty".into());
@@ -987,6 +1032,7 @@ impl Config {
             pdp_timeout: Duration::from_millis(self.pdp.timeout_ms),
             pdp_bearer,
             pdp_context_in_subject: self.pdp.context_in_subject,
+            pdp_tls,
             public_jwk,
             grpc_listen: self.grpc_listen,
             grpc_tls,
@@ -2471,6 +2517,22 @@ jwks_file = "j"
         let remote = BASE.replace("http://127.0.0.1:8181", "http://pdp.example");
         let config: Config = toml::from_str(&format!("{remote}bearer_env = \"T\"\n")).unwrap();
         assert!(config.validate().is_err());
+    }
+
+    #[test]
+    fn pdp_tls_files_need_https_and_go_together() {
+        let with = |endpoint: &str, extra: &str| {
+            let text = BASE.replace("http://127.0.0.1:8181/access/v1/evaluation", endpoint);
+            let config: Config = toml::from_str(&format!("{text}{extra}")).unwrap();
+            config.validate()
+        };
+        let pair = "client_cert_file = \"c.pem\"\nclient_key_file = \"k.pem\"\n";
+        with("https://pdp/e", "ca_file = \"ca.pem\"\n").unwrap();
+        with("https://pdp/e", pair).unwrap();
+        assert!(with("https://pdp/e", "client_cert_file = \"c.pem\"\n").is_err());
+        assert!(with("https://pdp/e", "client_key_file = \"k.pem\"\n").is_err());
+        assert!(with("http://127.0.0.1:8181/e", pair).is_err());
+        assert!(with("http://127.0.0.1:8181/e", "ca_file = \"ca.pem\"\n").is_err());
     }
 
     #[test]

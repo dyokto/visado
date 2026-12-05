@@ -17,6 +17,7 @@
 mod chain_view;
 mod config;
 mod grpc;
+mod pdp_tls;
 mod ssf;
 mod status;
 
@@ -141,6 +142,10 @@ async fn serve(loaded: config::Loaded) -> Result<(), String> {
     }
     if loaded.pdp_context_in_subject {
         pdp = pdp.with_context_in_subject();
+    }
+    if let Some((files, tls)) = loaded.pdp_tls {
+        pdp = pdp.with_tls(&tls).map_err(|e| e.to_string())?;
+        files.spawn_reload(pdp.clone(), tls);
     }
 
     let mut jwk = serde_json::to_value(&loaded.public_jwk).map_err(|e| e.to_string())?;
