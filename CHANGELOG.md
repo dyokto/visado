@@ -4,6 +4,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-06
+
 ### Added
 
 - A server container image, `ghcr.io/dyokto/visado:<version>` for linux/amd64 and linux/arm64, built by the new `container` workflow on each tag, signed with cosign (keyless) and with build provenance attached.
@@ -193,7 +195,8 @@ First release. Pre-alpha: delegation-chain verification is not implemented yet.
 - OAuth issuers can carry a `subject_prefix`; with more than one issuer, every issuer needs one.
 - Sender-constrained access tokens (`cnf`) are rejected until DPoP and mTLS binding exist. `scp` is read when `scope` is absent, and `nbf` is checked.
 
-[Unreleased]: https://github.com/dyokto/visado/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/dyokto/visado/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/dyokto/visado/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/dyokto/visado/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/dyokto/visado/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/dyokto/visado/compare/v0.2.0...v0.3.0
