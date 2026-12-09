@@ -1,6 +1,5 @@
 //! Envoy ext_authz v3 over gRPC.
 
-use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -167,14 +166,13 @@ fn denied_response(
 }
 
 fn txn_metadata(txn: &str) -> Struct {
-    let mut fields = HashMap::new();
-    fields.insert(
-        "txn".to_owned(),
-        ProtoValue {
-            kind: Some(Kind::StringValue(txn.to_owned())),
-        },
-    );
-    Struct { fields }
+    // envoy-types marks the generated messages `#[non_exhaustive]`, so they
+    // are built from Default rather than with a struct expression.
+    let mut value = ProtoValue::default();
+    value.kind = Some(Kind::StringValue(txn.to_owned()));
+    let mut metadata = Struct::default();
+    metadata.fields.insert("txn".to_owned(), value);
+    metadata
 }
 
 fn status_code(status: u16) -> HttpStatusCode {
@@ -322,21 +320,12 @@ mod tests {
         )
         .with_request_log(Arc::clone(&log));
         let service = ExtAuthz::new(gate);
-        let request = CheckRequest {
-            attributes: Some(AttributeContext {
-                request: Some(Request {
-                    http: Some(HttpRequest {
-                        method: "GET".into(),
-                        scheme: "https".into(),
-                        host: "tools.td.example".into(),
-                        path: "/tickets".into(),
-                        ..HttpRequest::default()
-                    }),
-                    ..Request::default()
-                }),
-                ..AttributeContext::default()
-            }),
-        };
+        let mut http = HttpRequest::default();
+        http.method = "GET".into();
+        http.scheme = "https".into();
+        http.host = "tools.td.example".into();
+        http.path = "/tickets".into();
+        let request = check_request(http);
         let response = service.respond(&request, None).await;
         let Some(Http::DeniedResponse(denied)) = response.http_response else {
             panic!("not denied");
@@ -355,6 +344,18 @@ mod tests {
     use envoy_types::pb::envoy::service::auth::v3::attribute_context::{HttpRequest, Request};
     use envoy_types::pb::envoy::service::auth::v3::check_response::HttpResponse as Http;
 
+    /// envoy-types marks its messages `#[non_exhaustive]`, so a request is
+    /// built from defaults rather than with struct expressions.
+    fn check_request(http: HttpRequest) -> CheckRequest {
+        let mut request = Request::default();
+        request.http = Some(http);
+        let mut attributes = AttributeContext::default();
+        attributes.request = Some(request);
+        let mut check = CheckRequest::default();
+        check.attributes = Some(attributes);
+        check
+    }
+
     #[test]
     fn a_body_that_is_not_utf8_is_kept_as_bytes() {
         let mut raw =
@@ -362,19 +363,10 @@ mod tests {
                 .to_vec();
         raw.extend_from_slice(&[0xff, 0xfe]);
         raw.extend_from_slice(br#""}}}"#);
-        let request = CheckRequest {
-            attributes: Some(AttributeContext {
-                request: Some(Request {
-                    http: Some(HttpRequest {
-                        method: "POST".into(),
-                        raw_body: raw.clone(),
-                        ..HttpRequest::default()
-                    }),
-                    ..Request::default()
-                }),
-                ..AttributeContext::default()
-            }),
-        };
+        let mut http = HttpRequest::default();
+        http.method = "POST".into();
+        http.raw_body = raw.clone();
+        let request = check_request(http);
         let input = input_from(&request).unwrap();
         assert_eq!(input.body.as_deref(), Some(raw.as_slice()));
     }
@@ -395,23 +387,14 @@ mod tests {
         .into_iter()
         .map(|(k, v)| (k.to_owned(), v.to_owned()))
         .collect();
-        let request = CheckRequest {
-            attributes: Some(AttributeContext {
-                request: Some(Request {
-                    http: Some(HttpRequest {
-                        method: "POST".into(),
-                        scheme: "http".into(),
-                        host: "tools.td.example".into(),
-                        path: "/mcp?x=1".into(),
-                        headers,
-                        raw_body: b"{}".to_vec(),
-                        ..HttpRequest::default()
-                    }),
-                    ..Request::default()
-                }),
-                ..AttributeContext::default()
-            }),
-        };
+        let mut http = HttpRequest::default();
+        http.method = "POST".into();
+        http.scheme = "http".into();
+        http.host = "tools.td.example".into();
+        http.path = "/mcp?x=1".into();
+        http.headers = headers;
+        http.raw_body = b"{}".to_vec();
+        let request = check_request(http);
         let input = input_from(&request).unwrap();
         assert_eq!(input.method, "POST");
         assert_eq!(input.scheme, "http");
@@ -462,29 +445,17 @@ mod tests {
     #[test]
     fn repeated_headers_keep_their_order() {
         use envoy_types::pb::envoy::config::core::v3::{HeaderMap, HeaderValue};
-        let header = |k: &str, v: &str| HeaderValue {
-            key: k.into(),
-            value: v.into(),
-            ..HeaderValue::default()
+        let header = |k: &str, v: &str| {
+            let mut value = HeaderValue::default();
+            value.key = k.into();
+            value.value = v.into();
+            value
         };
-        let request = CheckRequest {
-            attributes: Some(AttributeContext {
-                request: Some(Request {
-                    http: Some(HttpRequest {
-                        header_map: Some(HeaderMap {
-                            headers: vec![
-                                header("x-b", "2"),
-                                header("x-a", "z"),
-                                header("x-a", "y"),
-                            ],
-                        }),
-                        ..HttpRequest::default()
-                    }),
-                    ..Request::default()
-                }),
-                ..AttributeContext::default()
-            }),
-        };
+        let mut http = HttpRequest::default();
+        let mut header_map = HeaderMap::default();
+        header_map.headers = vec![header("x-b", "2"), header("x-a", "z"), header("x-a", "y")];
+        http.header_map = Some(header_map);
+        let request = check_request(http);
         let input = input_from(&request).unwrap();
         let pairs: Vec<(&str, &str)> = input
             .headers

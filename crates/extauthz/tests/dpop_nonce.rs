@@ -400,23 +400,22 @@ fn leaf_use_nonce() -> &'static str {
     r#"DPoP error="use_dpop_nonce", algs="Ed25519 ES256""#
 }
 
+// envoy-types marks its messages `#[non_exhaustive]`, so requests are built
+// from defaults rather than with struct expressions.
 fn check_request(headers: HashMap<String, String>) -> CheckRequest {
-    CheckRequest {
-        attributes: Some(AttributeContext {
-            request: Some(Request {
-                http: Some(HttpRequest {
-                    method: "POST".into(),
-                    host: HOST.into(),
-                    path: "/mcp".into(),
-                    scheme: "https".into(),
-                    headers,
-                    ..HttpRequest::default()
-                }),
-                ..Request::default()
-            }),
-            ..AttributeContext::default()
-        }),
-    }
+    let mut http = HttpRequest::default();
+    http.method = "POST".into();
+    http.host = HOST.into();
+    http.path = "/mcp".into();
+    http.scheme = "https".into();
+    http.headers = headers;
+    let mut request = Request::default();
+    request.http = Some(http);
+    let mut attributes = AttributeContext::default();
+    attributes.request = Some(request);
+    let mut check = CheckRequest::default();
+    check.attributes = Some(attributes);
+    check
 }
 
 #[tokio::test]
