@@ -51,34 +51,31 @@ fn service() -> ExtAuthz<AllowPdp> {
     ))
 }
 
-fn http(http: HttpRequest) -> CheckRequest {
-    CheckRequest {
-        attributes: Some(AttributeContext {
-            request: Some(Request {
-                http: Some(HttpRequest {
-                    method: "GET".into(),
-                    scheme: "https".into(),
-                    host: "tools.td.example".into(),
-                    path: "/tickets?q=1".into(),
-                    ..http
-                }),
-                ..Request::default()
-            }),
-            ..AttributeContext::default()
-        }),
-    }
+// envoy-types marks its messages `#[non_exhaustive]`, so requests are built
+// from defaults rather than with struct expressions.
+fn http(mut http: HttpRequest) -> CheckRequest {
+    http.method = "GET".into();
+    http.scheme = "https".into();
+    http.host = "tools.td.example".into();
+    http.path = "/tickets?q=1".into();
+    let mut request = Request::default();
+    request.http = Some(http);
+    let mut attributes = AttributeContext::default();
+    attributes.request = Some(request);
+    let mut check = CheckRequest::default();
+    check.attributes = Some(attributes);
+    check
 }
 
-fn header_map(value: HeaderValue) -> HttpRequest {
-    HttpRequest {
-        header_map: Some(HeaderMap {
-            headers: vec![HeaderValue {
-                key: "x-note".into(),
-                ..value
-            }],
-        }),
-        ..HttpRequest::default()
-    }
+fn header_map(set: impl FnOnce(&mut HeaderValue)) -> HttpRequest {
+    let mut value = HeaderValue::default();
+    set(&mut value);
+    value.key = "x-note".into();
+    let mut map = HeaderMap::default();
+    map.headers = vec![value];
+    let mut http = HttpRequest::default();
+    http.header_map = Some(map);
+    http
 }
 
 /// The denial status of `request`.
@@ -107,19 +104,14 @@ async fn refusals_before_the_gate_are_recorded() {
         // No HTTP attributes at all.
         CheckRequest::default(),
         // A raw header value that is not UTF-8.
-        http(header_map(HeaderValue {
-            raw_value: vec![0xff, 0xfe],
-            ..HeaderValue::default()
-        })),
+        http(header_map(|v| v.raw_value = vec![0xff, 0xfe])),
         // A text header value the proxy decoded lossily.
-        http(header_map(HeaderValue {
-            value: "a\u{FFFD}b".into(),
-            ..HeaderValue::default()
-        })),
+        http(header_map(|v| v.value = "a\u{FFFD}b".into())),
         // The same in the `headers` map agentgateway fills.
-        http(HttpRequest {
-            headers: HashMap::from([("x-note".to_owned(), "a\u{FFFD}b".to_owned())]),
-            ..HttpRequest::default()
+        http({
+            let mut http = HttpRequest::default();
+            http.headers = HashMap::from([("x-note".to_owned(), "a\u{FFFD}b".to_owned())]);
+            http
         }),
     ];
     let count = requests.len();

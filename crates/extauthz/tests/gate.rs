@@ -497,23 +497,22 @@ async fn bearer_clients_are_marked_in_req_wl() {
     assert_eq!(claims.sub, "alice");
 }
 
+// envoy-types marks its messages `#[non_exhaustive]`, so requests are built
+// from defaults rather than with struct expressions.
 fn check_request(headers: HashMap<String, String>) -> CheckRequest {
-    CheckRequest {
-        attributes: Some(AttributeContext {
-            request: Some(Request {
-                http: Some(HttpRequest {
-                    method: "POST".into(),
-                    host: HOST.into(),
-                    path: "/tickets".into(),
-                    scheme: "https".into(),
-                    headers,
-                    ..HttpRequest::default()
-                }),
-                ..Request::default()
-            }),
-            ..AttributeContext::default()
-        }),
-    }
+    let mut http = HttpRequest::default();
+    http.method = "POST".into();
+    http.host = HOST.into();
+    http.path = "/tickets".into();
+    http.scheme = "https".into();
+    http.headers = headers;
+    let mut request = Request::default();
+    request.http = Some(http);
+    let mut attributes = AttributeContext::default();
+    attributes.request = Some(request);
+    let mut check = CheckRequest::default();
+    check.attributes = Some(attributes);
+    check
 }
 
 #[tokio::test]
@@ -596,10 +595,11 @@ async fn header_values_that_are_not_utf8_are_refused() {
     use envoy_types::pb::envoy::config::core::v3::{HeaderMap, HeaderValue};
     let service = ExtAuthz::new(Gate::new(config(), authenticator(TICKETS), ScopePdp));
     let at = access_token("alice", "client-1", "tickets.read", TICKETS, 4_000_000_000);
-    let raw = |key: &str, value: &[u8]| HeaderValue {
-        key: key.into(),
-        raw_value: value.to_vec(),
-        ..HeaderValue::default()
+    let raw = |key: &str, value: &[u8]| {
+        let mut header = HeaderValue::default();
+        header.key = key.into();
+        header.raw_value = value.to_vec();
+        header
     };
     let with_raw = |value: &[u8]| {
         let mut request = check_request(HashMap::new());
@@ -609,12 +609,12 @@ async fn header_values_that_are_not_utf8_are_refused() {
             .and_then(|a| a.request.as_mut())
             .and_then(|r| r.http.as_mut())
             .unwrap();
-        http.header_map = Some(HeaderMap {
-            headers: vec![
-                raw("authorization", format!("Bearer {at}").as_bytes()),
-                raw("x-note", value),
-            ],
-        });
+        let mut header_map = HeaderMap::default();
+        header_map.headers = vec![
+            raw("authorization", format!("Bearer {at}").as_bytes()),
+            raw("x-note", value),
+        ];
+        http.header_map = Some(header_map);
         request
     };
     assert_eq!(grpc_status(&service, with_raw(b"plain")).await.0, 200);
