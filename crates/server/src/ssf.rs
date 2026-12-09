@@ -170,6 +170,10 @@ fn now() -> u64 {
 /// A client that follows no redirects, like the status list client: every
 /// URL is configured or comes from the Transmitter's own metadata.
 fn client(timeout: Duration) -> Result<reqwest::Client, String> {
+    #[expect(
+        deprecated,
+        reason = "kept on ring; rustls deprecates it only for lacking post-quantum kx"
+    )]
     let _ = rustls::crypto::ring::default_provider().install_default();
     reqwest::Client::builder()
         .timeout(timeout)

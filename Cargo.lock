@@ -1531,9 +1531,9 @@ dependencies = [
 
 [[package]]
 name = "rcgen"
-version = "0.14.10"
+version = "0.14.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8774e05a7d0de114588e6a28fe7e71694b82614ed569d86d8b389dfbc98b8ad8"
+checksum = "583c44c2a24fa99b42f798a62fb22a13ec819d1d381d58a424453ebfda8e724e"
 dependencies = [
  "ring",
  "rustls-pki-types",
@@ -1660,9 +1660,9 @@ dependencies = [
 
 [[package]]
 name = "rustls"
-version = "0.23.46"
+version = "0.23.48"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "48e13bd8c0e9365c43cfa5c9e8f9ad49d3c8444926c9aac819e0e4dc503c8fdf"
+checksum = "86c8de8f13bac4bb046743409c751e2343621c0293a805c143ede57c5c95c3f8"
 dependencies = [
  "log",
  "once_cell",
@@ -1892,9 +1892,9 @@ dependencies = [
 
 [[package]]
 name = "sha2"
-version = "0.11.1"
+version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "47d7069beb7d6ac7b9acd1039986e73443f24234f41074da099d6f994ac9ad19"
+checksum = "820083d430c52864bf834423fc988cbcf61685d6f9d22a765a64e3f6cfe3521c"
 dependencies = [
  "cfg-if",
  "cpufeatures",
@@ -2826,9 +2826,9 @@ dependencies = [
 
 [[package]]
 name = "wimsey-identifier"
-version = "0.10.1"
+version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1f0d6891193c8c970d0f5df534e5bcc8e7b772e678cff0702b2a67f6ca5ee5a2"
+checksum = "9f980794b27c7842ec6d20573306ceb7a7ef214edbbc9847934da17c43f9c0af"
 dependencies = [
  "serde",
  "thiserror",
@@ -2836,9 +2836,9 @@ dependencies = [
 
 [[package]]
 name = "wimsey-jose"
-version = "0.10.1"
+version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "62b5faf9d4b52fd837fa9c283d6ade44dd6ddd9a3a216e3ed06ea29de60e7df0"
+checksum = "ff131123f86b9ea6683399456b98ccfb11a44fd914e8139417dc316707db7cc9"
 dependencies = [
  "base64 0.23.1",
  "ed25519-dalek",
