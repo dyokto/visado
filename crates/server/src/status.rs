@@ -124,9 +124,9 @@ fn read_file(path: &std::path::Path) -> Result<String, StatusListError> {
 fn client(timeout: Duration) -> Result<reqwest::Client, String> {
     // reqwest is built without a bundled crypto provider; as for the PDP
     // client, install ring unless the process already chose one.
-    #[expect(
+    #[allow(
         deprecated,
-        reason = "kept on ring; rustls deprecates it only for lacking post-quantum kx"
+        reason = "kept on ring; deprecated since rustls 0.23.48 only for lacking post-quantum kx"
     )]
     let _ = rustls::crypto::ring::default_provider().install_default();
     reqwest::Client::builder()

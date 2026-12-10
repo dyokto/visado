@@ -67,9 +67,9 @@ impl Ca {
 /// Serves `{"decision":true}` over TLS on a loopback port, requiring a client
 /// certificate from `client_ca`. Returns the endpoint URL.
 fn serve_pdp(server_ca: &Ca, client_ca: &Ca) -> String {
-    #[expect(
+    #[allow(
         deprecated,
-        reason = "kept on ring; rustls deprecates it only for lacking post-quantum kx"
+        reason = "kept on ring; deprecated since rustls 0.23.48 only for lacking post-quantum kx"
     )]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let mut roots = rustls::RootCertStore::empty();

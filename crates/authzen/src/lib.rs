@@ -491,9 +491,9 @@ fn build_client(timeout: Duration, tls: &PdpTls) -> Result<reqwest::Client, PdpE
 fn client_builder() -> reqwest::ClientBuilder {
     // reqwest is built without a bundled crypto provider. Install ring as the
     // process default unless the application already chose one.
-    #[expect(
+    #[allow(
         deprecated,
-        reason = "kept on ring; rustls deprecates it only for lacking post-quantum kx"
+        reason = "kept on ring; deprecated since rustls 0.23.48 only for lacking post-quantum kx"
     )]
     let _ = rustls::crypto::ring::default_provider().install_default();
     reqwest::Client::builder()
