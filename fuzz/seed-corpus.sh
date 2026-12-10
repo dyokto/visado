@@ -75,6 +75,31 @@ printf '{"spec_version":"1_0","issuer":"https://ssf.idp.example","jwks_uri":"htt
 printf '{"issuer":"https://impostor.example","jwks_uri":"https://impostor.example/jwks"}' |
   write ssf_metadata "impostor"
 
+# ASOR delegation chains and Status List claims. The conformance vectors for
+# asor-status are signed by the same anchor and audience the fuzz targets trust,
+# so they reach the parse and attenuation rules rather than failing at the
+# signature check. Chain tokens go in one per line; Status List seeds are the
+# claims JSON (the target supplies the header and signature itself).
+asor_vectors="$vectors/asor-status/vectors.json"
+if [ -f "$asor_vectors" ]; then
+  jq -r '.cases[] | select(.chain != null) | .chain | join("\n")' "$asor_vectors" |
+    while IFS= read -r chain; do
+      h=$(printf '%s' "$chain" | hash)
+      printf '%s\n' "$chain" | write asor_verify "chain-$h"
+    done
+  jq -r '.cases[].lists[]? | select(.token != null) | .token' "$asor_vectors" |
+    while IFS= read -r token; do
+      claims=${token#*.}; claims=${claims%%.*}
+      # base64url payload → compact JSON claims. Add padding for base64 -d.
+      pad=$(( (4 - ${#claims} % 4) % 4 ))
+      json=$({ printf '%s' "$claims"; printf '=%.0s' $(seq 1 "$pad" 2>/dev/null); } |
+        tr '_-' '/+' | base64 -d 2>/dev/null | jq -c '.' 2>/dev/null) || continue
+      [ -n "$json" ] || continue
+      h=$(printf '%s' "$json" | hash)
+      printf '%s' "$json" | write asor_status_list "claims-$h"
+    done
+fi
+
 for dir in "$here"/corpus/*/; do
   printf '%s: %s seeds\n' "$(basename "$dir")" "$(find "$dir" -name 'seed-*' | wc -l | tr -d ' ')"
 done
