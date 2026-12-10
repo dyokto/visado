@@ -11,6 +11,15 @@ authors.workspace = true
 keywords.workspace = true
 categories.workspace = true
 
+[features]
+default = ["aws-lc-rs"]
+# The rustls crypto provider the client installs as the process default when
+# the application has not installed one. aws-lc-rs offers post-quantum key
+# exchange; ring does not. With neither, the application must install a
+# provider before building an `HttpPdp`.
+aws-lc-rs = ["rustls/aws_lc_rs", "rustls/prefer-post-quantum"]
+ring = ["rustls/ring"]
+
 [dependencies]
 reqwest = { workspace = true }
 rustls = { workspace = true }
@@ -22,6 +31,8 @@ thiserror = { workspace = true }
 axum = { workspace = true }
 base64 = { workspace = true }
 rcgen = { workspace = true }
+# The mTLS test serves the PDP with aws-lc-rs whatever the features are.
+rustls = { workspace = true, features = ["aws_lc_rs"] }
 tokio = { workspace = true }
 
 [lints]

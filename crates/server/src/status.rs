@@ -123,12 +123,8 @@ fn read_file(path: &std::path::Path) -> Result<String, StatusListError> {
 /// following one would let the origin point the gate at internal hosts.
 fn client(timeout: Duration) -> Result<reqwest::Client, String> {
     // reqwest is built without a bundled crypto provider; as for the PDP
-    // client, install ring unless the process already chose one.
-    #[allow(
-        deprecated,
-        reason = "kept on ring; deprecated since rustls 0.23.48 only for lacking post-quantum kx"
-    )]
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    // client, install aws-lc-rs unless the process already chose one.
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     reqwest::Client::builder()
         .timeout(timeout)
         .redirect(reqwest::redirect::Policy::none())

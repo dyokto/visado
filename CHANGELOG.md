@@ -4,6 +4,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed
+
+- TLS moves from ring to aws-lc-rs, which offers post-quantum key exchange (X25519MLKEM768); rustls 0.23.48 deprecates its ring provider for lacking it. The server, its gRPC listener and its PDP, SSF and status-list clients use aws-lc-rs.
+- `visado-authzen` no longer forces ring on applications. New features `aws-lc-rs` (default) and `ring` pick the provider it installs when the application has not installed one; with neither, the application must install one before building an `HttpPdp`.
+
 ## [0.5.1] - 2026-12-06
 
 ### Added

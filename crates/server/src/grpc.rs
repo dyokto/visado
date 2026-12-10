@@ -12,11 +12,7 @@ pub fn server(tls: Option<&GrpcTls>) -> Result<Server, String> {
     let Some(tls) = tls else {
         return Ok(builder);
     };
-    #[allow(
-        deprecated,
-        reason = "kept on ring; deprecated since rustls 0.23.48 only for lacking post-quantum kx"
-    )]
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     let mut config = ServerTlsConfig::new().identity(Identity::from_pem(&tls.cert, &tls.key));
     if let Some(ca) = &tls.client_ca {
         config = config.client_ca_root(Certificate::from_pem(ca));
