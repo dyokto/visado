@@ -488,14 +488,22 @@ fn build_client(timeout: Duration, tls: &PdpTls) -> Result<reqwest::Client, PdpE
     builder.build().map_err(tls_error)
 }
 
-fn client_builder() -> reqwest::ClientBuilder {
-    // reqwest is built without a bundled crypto provider. Install ring as the
-    // process default unless the application already chose one.
+/// Installs the crypto provider chosen by the crate features as the process
+/// default, unless the application already installed one. reqwest is built
+/// without a bundled provider.
+fn install_provider() {
+    #[cfg(feature = "aws-lc-rs")]
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+    #[cfg(all(feature = "ring", not(feature = "aws-lc-rs")))]
     #[allow(
         deprecated,
-        reason = "kept on ring; deprecated since rustls 0.23.48 only for lacking post-quantum kx"
+        reason = "opt-in; deprecated since rustls 0.23.48 only for lacking post-quantum kx"
     )]
     let _ = rustls::crypto::ring::default_provider().install_default();
+}
+
+fn client_builder() -> reqwest::ClientBuilder {
+    install_provider();
     reqwest::Client::builder()
 }
 
