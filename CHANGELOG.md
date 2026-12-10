@@ -4,8 +4,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-11
+
+TLS moves from ring to aws-lc-rs with post-quantum key exchange. Breaking for library users: `visado-extauthz` implements the `Authorization` service of envoy-types 0.8, so applications must move to envoy-types 0.8 with it, and `visado-authzen` built with `default-features = false` no longer installs a crypto provider unless the `aws-lc-rs` or `ring` feature is on.
+
 ### Changed
 
+- envoy-types 0.7 to 0.8 (#80). Its generated messages are now `#[non_exhaustive]`.
 - TLS moves from ring to aws-lc-rs, which offers post-quantum key exchange (X25519MLKEM768); rustls 0.23.48 deprecates its ring provider for lacking it. The server, its gRPC listener and its PDP, SSF and status-list clients use aws-lc-rs.
 - `visado-authzen` no longer forces ring on applications. New features `aws-lc-rs` (default) and `ring` pick the provider it installs when the application has not installed one; with neither, the application must install one before building an `HttpPdp`.
 
@@ -200,7 +205,8 @@ First release. Pre-alpha: delegation-chain verification is not implemented yet.
 - OAuth issuers can carry a `subject_prefix`; with more than one issuer, every issuer needs one.
 - Sender-constrained access tokens (`cnf`) are rejected until DPoP and mTLS binding exist. `scp` is read when `scope` is absent, and `nbf` is checked.
 
-[Unreleased]: https://github.com/dyokto/visado/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/dyokto/visado/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/dyokto/visado/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/dyokto/visado/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/dyokto/visado/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/dyokto/visado/compare/v0.3.0...v0.4.0
