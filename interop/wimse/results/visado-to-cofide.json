@@ -40,7 +40,7 @@
       "expect": "reject",
       "httpsign_draft08": {
         "agrees": true,
-        "error": "failed Ed25519 verification",
+        "error": "signature verification failed",
         "verdict": "reject"
       },
       "id": "ed25519/httpsig/signature_tampered",
@@ -60,7 +60,7 @@
       "expect": "reject",
       "httpsign_draft08": {
         "agrees": true,
-        "error": "failed Ed25519 verification",
+        "error": "signature verification failed",
         "verdict": "reject"
       },
       "id": "ed25519/httpsig/covered_header_changed",
@@ -70,7 +70,7 @@
       "expect": "reject",
       "httpsign_draft08": {
         "agrees": true,
-        "error": "failed Ed25519 verification",
+        "error": "signature verification failed",
         "verdict": "reject"
       },
       "id": "ed25519/httpsig/query_changed",
@@ -136,7 +136,7 @@
       "expect": "reject",
       "httpsign_draft08": {
         "agrees": true,
-        "error": "bad signature, check key or signature value",
+        "error": "signature verification failed",
         "verdict": "reject"
       },
       "id": "es256/httpsig/signature_tampered",
@@ -166,7 +166,7 @@
       "expect": "reject",
       "httpsign_draft08": {
         "agrees": true,
-        "error": "bad signature, check key or signature value",
+        "error": "signature verification failed",
         "verdict": "reject"
       },
       "id": "es256/httpsig/covered_header_changed",
@@ -181,7 +181,7 @@
       "expect": "reject",
       "httpsign_draft08": {
         "agrees": true,
-        "error": "bad signature, check key or signature value",
+        "error": "signature verification failed",
         "verdict": "reject"
       },
       "id": "es256/httpsig/query_changed",
@@ -232,7 +232,7 @@
       "expect": "reject",
       "httpsign_draft08": {
         "agrees": true,
-        "error": "failed Ed25519 verification",
+        "error": "signature verification failed",
         "verdict": "reject"
       },
       "id": "es256-eddsa/httpsig/signature_tampered",
@@ -252,7 +252,7 @@
       "expect": "reject",
       "httpsign_draft08": {
         "agrees": true,
-        "error": "failed Ed25519 verification",
+        "error": "signature verification failed",
         "verdict": "reject"
       },
       "id": "es256-eddsa/httpsig/covered_header_changed",
@@ -262,7 +262,7 @@
       "expect": "reject",
       "httpsign_draft08": {
         "agrees": true,
-        "error": "failed Ed25519 verification",
+        "error": "signature verification failed",
         "verdict": "reject"
       },
       "id": "es256-eddsa/httpsig/query_changed",
