@@ -13,7 +13,7 @@ been published). Section numbers below are those revisions unless stated.
 | [strideynet/wit-wpt-go](https://github.com/strideynet/wit-wpt-go) | Go, Apache-2.0 | `5cf9b7de` (HEAD) | s2s-protocol, unversioned: WIT `typ` of -07, WPT `typ` of -06 and earlier | WIT minter (`MintWIT`), verifier (`ValidateWPT`) |
 | same | | `e8fa3451` | same | WIT and WPT minter (`MintWPT` still works there) |
 | [spiffe/go-spiffe](https://github.com/spiffe/go-spiffe) `exp/svid/witsvid` | Go, Apache-2.0 | `b6b0441b` (v2.9.1-0.20261121152617) | WIT-SVID | WIT verifier (`ParseAndValidate`); no public minter |
-| [cofide/wimse-s2s-httpsig-poc](https://github.com/cofide/wimse-s2s-httpsig-poc) | Go, Apache-2.0 | `7984a601`, with yaronf/httpsign v0.3.1 | s2s-protocol-07 | HTTP signature signer (`shared.GetWITHTTPSigner`) and the server's check |
+| [cofide/wimse-s2s-httpsig-poc](https://github.com/cofide/wimse-s2s-httpsig-poc) | Go, Apache-2.0 | `7984a601`, built with yaronf/httpsign v0.5.2 | s2s-protocol-07 | HTTP signature signer (`shared.GetWITHTTPSigner`) and the server's check |
 | [ietf-wg-wimse/draft-ietf-wimse-s2s-protocol](https://github.com/ietf-wg-wimse/draft-ietf-wimse-s2s-protocol) `examples/main.go` | Go | `ae2acf10` | editors' copy | WIT and WPT example generator |
 | Draft examples | text | creds-03 Figures 2 and 4 to 6, wpt-02 Figures 2 and 5 | | fixed vectors, `vectors/draft-examples.json` |
 
@@ -92,7 +92,7 @@ commit. Files:
 | wit-wpt-go | `5cf9b7de` | visado WIT, own-format WPT -> wit-wpt-go | `ValidateWPT` | 13/18 | ed25519: `valid`, `wit_no_kid` (D3); es256-eddsa: `expired_wit`, `other_audience`, `expired_wpt` accepted (D4) |
 | go-spiffe | `b6b0441b` | visado -> go-spiffe | `witsvid.ParseAndValidate` | 14/27 | es256 8/9 (`wit_no_kid`, D7); ed25519 and es256-eddsa every accept case (D6) |
 | Cofide PoC | `7984a601` | visado -> PoC | server check | 7/8 | `valid` (D8); the rejected cases all fail at coverage first |
-| yaronf/httpsign | v0.3.1 | visado -> httpsign | RFC 9421 + RFC 9530 | 24/24 | |
+| yaronf/httpsign | v0.5.2 | visado -> httpsign | RFC 9421 + RFC 9530 | 24/24 | |
 | Cofide PoC | `7984a601` | PoC -> visado | visado | 8/8 | none is valid under -08 (D8); `rfc9421_only` accepts the untampered signatures of both component sets |
 
 The WIT, WPT and signature formats themselves interoperate: visado accepts
@@ -115,7 +115,7 @@ older revision.
 | D5 | `MintWIT` writes a random `kid` per token, not one naming the issuer key, so a verifier selecting by `kid` finds no key; the driver lists the issuer key under each minted `kid` | creds-03 §3; wit-wpt-go `wit.go:89-93` | other side |
 | D6 | witsvid accepts RS, ES and PS algorithms only, for the WIT and for `cnf.jwk.alg`; Ed25519 issuers and proof keys are refused, including the shape of creds-03's own Figure 4 | creds-03 §5.1 (ES256 MUST, others allowed); go-spiffe `exp/svid/witsvid/svid.go:21-31`, `svid.go:208-210` | other side (local policy the draft permits) |
 | D7 | witsvid requires `kid`; visado accepts a WIT without `kid` when the trust domain has one key | creds-03 §3 ("If kid is absent, deployment policy would need to provide unambiguous key selection"); go-spiffe `svid.go:115` | other side (stricter) |
-| D8 | The PoC signs with the `alg` parameter (httpsign's default), `expires` equal to the WIT `exp`, `@request-target` and no `wimse-aud`; its server requires `@request-target` | http-signature-08 §3 (`@path`, `@query`, `wimse-aud`, no `alg`, short `expires`); s2s-protocol-07 §3.3 already forbade `alg` and long `expires`; Cofide `wimse/shared/httpsig.go:25`, `:34-45`, `wimse/client/client.go:109`, `wimse/server/server.go:94`; httpsign `config.go:25` | other side (-07, plus `alg` and `expires` against -07 too) |
+| D8 | The PoC signs with the `alg` parameter (httpsign's default), `expires` equal to the WIT `exp`, `@request-target` and no `wimse-aud`; its server requires `@request-target` | http-signature-08 §3 (`@path`, `@query`, `wimse-aud`, no `alg`, short `expires`); s2s-protocol-07 §3.3 already forbade `alg` and long `expires`; Cofide `wimse/shared/httpsig.go:25`, `:34-45`, `wimse/client/client.go:109`, `wimse/server/server.go:94`; httpsign v0.5.2 `config.go:46` | other side (-07, plus `alg` and `expires` against -07 too) |
 | D9 | The PoC server reads the WIT without verifying it and does not check `Content-Digest` against the body; not reachable in this run because coverage fails first | http-signature-08 §3; Cofide `wimse/server/server.go:72-101` | other side (code reading only) |
 | D10 | visado caps a WPT's remaining lifetime at 60 s by default, so the wpt-02 Figure 5 WPT is refused 1016 s before its `exp` and accepted 36 s before | wpt-02 §2 ("unreasonably far in the future SHOULD be rejected"); `Authenticator::with_replay_limits`, SPEC-MAP "WPT replay" | visado choice |
 | D11 | creds-03's example WIT (Figure 2) has `cnf.jwk.alg` `Ed25519`, wpt-02's (Figure 5) has `EdDSA` for the same key, and wpt-02's WPT uses `EdDSA`, so the two drafts' examples do not combine (visado rejects that pair at `alg`) | creds-03 Figure 4, wpt-02 Figures 3 and 5 | spec (editorial) |
