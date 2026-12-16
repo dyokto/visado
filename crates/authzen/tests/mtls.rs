@@ -67,17 +67,23 @@ impl Ca {
 /// Serves `{"decision":true}` over TLS on a loopback port, requiring a client
 /// certificate from `client_ca`. Returns the endpoint URL.
 fn serve_pdp(server_ca: &Ca, client_ca: &Ca) -> String {
-    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let _ = rustls::crypto::CryptoProvider::install_default((*provider).clone());
     let mut roots = rustls::RootCertStore::empty();
     roots
         .add(CertificateDer::from(client_ca.der.clone()))
         .unwrap();
-    let verifier = rustls::server::WebPkiClientVerifier::builder(Arc::new(roots))
-        .build()
-        .unwrap();
+    let verifier = rustls::server::WebPkiClientVerifier::builder_with_provider(
+        Arc::new(roots),
+        Arc::clone(&provider),
+    )
+    .build()
+    .unwrap();
     let (cert, key) = server_ca.issue_der("localhost");
     let config = Arc::new(
-        rustls::ServerConfig::builder()
+        rustls::ServerConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .unwrap()
             .with_client_cert_verifier(verifier)
             .with_single_cert(
                 vec![CertificateDer::from(cert)],
