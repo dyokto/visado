@@ -2,7 +2,7 @@
 
 ## Sign-off
 
-Every commit needs a [Developer Certificate of Origin](https://developercertificate.org/) sign-off. `git commit -s` adds it. CI rejects pull requests with unsigned commits.
+Every commit needs a [Developer Certificate of Origin](https://developercertificate.org/) sign-off. `git commit -s` adds it. CI rejects pull requests with unsigned commits; merge commits are not checked.
 
 ## Checks
 
