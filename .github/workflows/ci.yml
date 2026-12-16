@@ -203,7 +203,8 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           missing=0
-          for sha in $(git rev-list "$BASE".."$HEAD"); do
+          # Merge commits from "Update branch" carry no sign-off of their own.
+          for sha in $(git rev-list --no-merges "$BASE".."$HEAD"); do
             if ! grep -qiE '^Signed-off-by: .+ <.+@.+>' <<<"$(git log -1 --format=%B "$sha")"; then
               echo "::error::commit $sha has no Signed-off-by line"
               missing=1
