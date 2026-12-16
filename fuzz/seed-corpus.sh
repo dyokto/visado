@@ -82,10 +82,13 @@ printf '{"issuer":"https://impostor.example","jwks_uri":"https://impostor.exampl
 # claims JSON (the target supplies the header and signature itself).
 asor_vectors="$vectors/asor-status/vectors.json"
 if [ -f "$asor_vectors" ]; then
-  jq -r '.cases[] | select(.chain != null) | .chain | join("\n")' "$asor_vectors" |
+  # One chain per line (compact JSON array); expand to one token per line
+  # inside the loop, matching asor_verify's input layout.
+  jq -c '.cases[] | select(.chain != null) | .chain' "$asor_vectors" |
     while IFS= read -r chain; do
-      h=$(printf '%s' "$chain" | hash)
-      printf '%s\n' "$chain" | write asor_verify "chain-$h"
+      tokens=$(printf '%s' "$chain" | jq -r '.[]')
+      h=$(printf '%s' "$tokens" | hash)
+      printf '%s\n' "$tokens" | write asor_verify "chain-$h"
     done
   jq -r '.cases[].lists[]? | select(.token != null) | .token' "$asor_vectors" |
     while IFS= read -r token; do
