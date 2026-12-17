@@ -1811,6 +1811,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "visado-chain-asor"
+version = "0.6.0"
+dependencies = [
+ "hmac",
+ "miniz_oxide",
+ "sha2",
+ "visado-chain",
+ "wimsey-jose",
+]
+
+[[package]]
 name = "visado-credentials"
 version = "0.6.0"
 dependencies = [
@@ -1839,6 +1850,7 @@ dependencies = [
  "visado-authzen",
  "visado-chain",
  "visado-chain-aat",
+ "visado-chain-asor",
  "visado-credentials",
  "visado-ssf",
  "visado-testkit",

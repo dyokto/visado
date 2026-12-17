@@ -17,6 +17,8 @@ The targets run under [cargo-fuzz](https://rust-fuzz.github.io/book/cargo-fuzz.h
 | `ssf_set` | `visado_ssf::Receiver::receive` and `Receiver::push` on the input as a SET, with the conformance receiver |
 | `ssf_poll_response` | `Receiver::poll_response` on the input as an RFC 8936 poll response body |
 | `ssf_metadata` | `TransmitterMetadata::from_json` on the input as SSF 1.0 §7.1 metadata |
+| `asor_verify` | `visado_chain_asor::Verifier::check` on a chain of compact JWS, one token per line, against the conformance anchor and audience |
+| `asor_status_list` | `StatusListVerifier` on decoded Status List claims (the target supplies the header and signature) |
 
 Keys, anchors and clocks are fixed to the conformance suite's, so seeds from the vectors pass the signature checks and the fuzzer spends its time in what follows. What is tested is that every rejection is a returned error rather than a panic, an overflow or a hang.
 
