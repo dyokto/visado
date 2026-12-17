@@ -13,6 +13,8 @@
 //! `/api/requests` and a page that draws them at `/chain`. With `[ssf]`, it
 //! receives Shared Signals events (pushed to the configured paths on the
 //! HTTP listener, or polled) and denies requests whose subject they revoked.
+//! Trusted key files are read again every 30 seconds, and key URLs fetched
+//! again on their refresh interval.
 
 mod chain_view;
 mod config;
@@ -20,6 +22,7 @@ mod grpc;
 mod pdp_tls;
 mod ssf;
 mod status;
+mod trust;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -135,6 +138,12 @@ async fn serve(loaded: config::Loaded) -> Result<(), String> {
     if let Some(status) = loaded.asor_status {
         status.spawn()?;
     }
+    if loaded.trust.fetches() {
+        tracing::info!(
+            "trusted keys from a jwks_uri or bundle_endpoint are fetched in the background; tokens they sign are refused until the first fetch succeeds"
+        );
+    }
+    loaded.trust.spawn();
     let tls = loaded
         .pdp_tls
         .as_ref()

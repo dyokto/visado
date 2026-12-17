@@ -9,7 +9,7 @@ agent-a ──access token──> agentgateway :3000 ──> upstream (HTTP echo
                               ▼   │
                             visado ──AuthZEN──> OPA
                               │
-                     Keycloak JWKS (read at startup)
+                     Keycloak JWKS (file, re-read every 30 s)
 ```
 
 For the full lab, with SPIFFE workload identities, delegation chains (AAT, asor, RFC 8693 `act`), Envoy next to agentgateway and attack demos, see [deploy/lab](../../deploy/lab/).
@@ -51,5 +51,5 @@ The agentgateway settings visado needs, and the ones it refuses, are listed in [
 
 - The Txn-Token signing key is the fixed demo key in [deploy/local/keys](../../deploy/local/keys/); anyone can sign with it.
 - Keycloak runs in dev mode over plain HTTP, and the client secret is in `realm.json`.
-- visado reads Keycloak's keys once at startup, so restart it after Keycloak rotates them.
+- visado reads Keycloak's keys from a file that a one-shot job writes. It re-reads the file every 30 seconds, but nothing writes it again after Keycloak rotates its keys. With Keycloak over https, `jwks_uri` would fetch the keys instead.
 - agentgateway reaches visado without TLS because nothing else can reach the gRPC port. Where you cannot close the network like that, set `[grpc_tls]` with a `client_ca_file`.

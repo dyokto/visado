@@ -111,8 +111,19 @@ Rules:
 Rules:
 
 - `alg` is `RS256` or `ES256`; `typ`, if present, is `JWT` or `JOSE`; `sub` is a SPIFFE ID; `aud` is required and must contain one of `[jwt_svid] audiences`; `exp` is required and `nbf` is checked when present.
-- The key comes from the JWT bundle configured for the trust domain in `sub`: a SPIFFE bundle file whose keys with `use: jwt-svid` are used, selected by `kid` (without `kid` only if the bundle has one key). Keys are never fetched. The JWT bundle the SPIRE Workload API hands out has no `use`, so visado refuses it at startup; write the bundle with `spire-server bundle show -format spiffe` instead.
+- The key comes from the JWT bundle configured for the trust domain in `sub`: a SPIFFE bundle, from `bundle_file` or fetched from `bundle_endpoint`, whose keys with `use: jwt-svid` are used, selected by `kid` (without `kid` only if the bundle has one key). Keys are never fetched from a URL in a token. The JWT bundle the SPIRE Workload API hands out has no `use`, so visado refuses it at startup; write the bundle with `spire-server bundle show -format spiffe` instead.
 - A JWT-SVID is a bearer token: it proves nothing about who sends it. The caller cannot present an AAT chain or forward a Transaction Token, and a user token header is denied.
+
+## Key refresh
+
+Issuer keys change without a restart:
+
+- A key file (`[[wit_issuers]] jwks_file`, `[[oauth_issuers]] jwks_file`, `[[jwt_svid.trust_bundles]] bundle_file`) is read at startup, where one that does not read stops the server, and again every 30 seconds.
+- `[[jwt_svid.trust_bundles]] bundle_endpoint` is a SPIFFE bundle endpoint (SPIFFE Federation §4, `https_web` profile): visado GETs the bundle and fetches it again every `spiffe_refresh_hint` seconds (§4.1), at least 30 and at most 86400, or every `[key_fetch] refresh` seconds when the bundle has no hint. The `https_spiffe` profile, where the endpoint's certificate is an X.509-SVID, is not implemented.
+- `[[oauth_issuers]] jwks_uri` is fetched every `[key_fetch] refresh` seconds (default 300).
+- A URL must be `https`, or `http` to a loopback address, without `user:password@`. A redirect is followed, at most three, only to an `https` URL (§5.2.1.4). A response must be 2xx and at most 1 MiB.
+- A file or response that does not read whole, such as a bundle with no `jwt-svid` key or a JWKS with no key, changes nothing: the keys held stay and a warning is logged. A failed fetch waits for the next interval (§6.2). A URL's keys are empty until its first fetch, so tokens it signs are refused until then; while nothing is held, a failed fetch is retried after 10 seconds.
+- `[key_fetch]` sets `refresh` (10 to 86400 seconds), `timeout_ms` (default 5000) and the TLS files for every fetch: `ca_file` replaces the system roots, and `client_cert_file` with `client_key_file` presents a client certificate to a server that asks for one, such as omega under `--require-auth`. The files are read before each fetch, so a renewed certificate is used.
 
 ## OAuth
 
@@ -128,7 +139,8 @@ Rules for every access token, bearer or DPoP-bound, and for a user token:
 
 - A JWKS key verifies a token only when its `use`, if present, is `sig`, its `key_ops`, if present, include `verify`, and its `alg`, if present, is the token's `alg` (RFC 7517 §4.2-4.4). A token without a `kid` verifies only when the set holds exactly one key in total, and that key passes these checks.
 - A delegation-chain token is not an access token: a token whose `typ` is an AAT type (`aat+jwt`, `aat-pop+jwt`), or that carries `del_depth`, `del_max_depth`, `par_hash`, `status`, an AAT proof claim (`aat_id`, `aat_hash`, `aat_tool`, `aat_aud`, `hta`) or an `authorization_details` entry of type `agent_delegation` or `attenuating_agent_token` (compared without case, after trimming spaces), is denied (`token.delegation`). An `authorization_details` that is not an array (RFC 9396 §2) is denied (`token.invalid`). It is checked only on its chain path, which reads the status list, the depth, the parent hash and the constraints.
-- The server refuses to start when an `[aat]` or `[asor]` trust anchor key, by RFC 7638 thumbprint, is also in an `[[oauth_issuers]]` JWKS, and when a JWKS key has no RFC 7638 thumbprint to compare. A Delegation Token is an `at+jwt` like any access token, so a shared key would let it verify as one.
+- The server refuses to start when an `[aat]` or `[asor]` trust anchor key, by RFC 7638 thumbprint, is also in an `[[oauth_issuers]]` JWKS, and when a JWKS key has no RFC 7638 thumbprint to compare. A Delegation Token is an `at+jwt` like any access token, so a shared key would let it verify as one. A JWKS read or fetched later with such a key, or with no key, is refused and the keys held stay.
+- An issuer's keys come from `jwks_file` or from `jwks_uri` (RFC 8414 §2), one of the two. See [Key refresh](#key-refresh).
 
 Rules for DPoP:
 
