@@ -1,4 +1,4 @@
-//! Runs the published asor-03 vectors in `conformance/asor/vectors/`.
+//! Runs the published asor-04 vectors in `conformance/asor/vectors/`.
 //!
 //! Every vector must give its expected verdict, and every rejection must be
 //! named with its expected Table 2 outcome. The vectors carry no request, so
@@ -13,7 +13,7 @@ use visado_chain::invariants::Engine;
 use visado_chain::{Assurance, ChainDecoder, Link, Principal, Profile, SignerBinding};
 use visado_chain_asor::{Alg, TrustAnchor, Verifier};
 
-const VECTOR_COUNT: usize = 36;
+const VECTOR_COUNT: usize = 39;
 
 fn vectors() -> Vec<(String, Value)> {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../conformance/asor/vectors");
@@ -97,7 +97,7 @@ fn every_vector_matches() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
-    assert_eq!(accepted, 5);
+    assert_eq!(accepted, 6);
 }
 
 #[test]
