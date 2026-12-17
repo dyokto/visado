@@ -50,10 +50,24 @@ pub enum Cumulative {
 /// Supplies the running totals that `max_lifetime` and `max_subtree` are
 /// measured over (§6 step 8). The total reaches the check through this
 /// channel, never from the request.
+///
+/// A `max_subtree` total is the subtree of the token `jti` names, so step 8
+/// asks for the leaf's and, where accounting is shared, for every earlier
+/// token's that carries one. The component answering must debit all of them
+/// as one operation (§9.4).
 pub trait RunningTotals {
     /// The total for `key`, including the action being authorized, for the
     /// token `jti`. `None` if this component does not hold it, which denies.
     fn total(&self, jti: &str, key: &str, kind: Cumulative) -> Option<f64>;
+
+    /// Whether the leaf's `max_subtree` totals are the balance of an
+    /// allocation set by a single-writer allocator (§9.4, coordinated
+    /// allocation). The allocator bounded the earlier tokens' subtrees when
+    /// it allocated, so step 8 then checks only the leaf. The default,
+    /// `false`, is shared accounting.
+    fn allocated(&self) -> bool {
+        false
+    }
 }
 
 /// The Authority of one Delegation Token.
@@ -142,6 +156,14 @@ impl Authority {
                     .find(|c| c.key == p.key && c.kind == p.kind)
                     .is_some_and(|c| narrows(&c.bound, &p.bound))
             })
+    }
+
+    /// The `max_subtree` bounds this token carries, by key.
+    pub(crate) fn subtree_bounds(&self) -> impl Iterator<Item = (&str, f64)> {
+        self.constraints.iter().filter_map(|c| match c.bound {
+            Bound::MaxSubtree(max) => Some((c.key.as_str(), max)),
+            _ => None,
+        })
     }
 
     /// Step 8 after the audience check: the scope, then every constraint in

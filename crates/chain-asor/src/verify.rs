@@ -15,7 +15,7 @@ use visado_chain::{
 };
 use wimsey_jose::{Algorithm, SIGNATURE_LEN, VerifyingKey};
 
-use crate::authority::{Authority, DETAIL_TYPE, RunningTotals};
+use crate::authority::{Authority, Cumulative, DETAIL_TYPE, RunningTotals};
 use crate::dpop::{self, HttpRequest, ProofChecks};
 use crate::error::{AsorError, Outcome};
 use crate::status::{self, DEFAULT_STATUS_MAX_AGE, StatusLists, StatusRef};
@@ -470,6 +470,25 @@ impl Verifier {
         leaf.authority
             .permits(&leaf.jti, action.scope, &params, action.totals)
             .map_err(|(outcome, reason)| AsorError::new(outcome, reason))?;
+        // A `max_subtree` an earlier token carries bounds this action too.
+        // Under shared accounting each one is checked against the total of
+        // that token's subtree; under coordinated allocation the allocator
+        // already bounded them (§6 step 8, §9.4).
+        if !action.totals.is_some_and(RunningTotals::allocated) {
+            for token in &chain.tokens[..chain.tokens.len() - 1] {
+                for (key, max) in token.authority.subtree_bounds() {
+                    let total = action
+                        .totals
+                        .and_then(|t| t.total(&token.jti, key, Cumulative::Subtree));
+                    if !total.is_some_and(|t| t <= max) {
+                        return Err(AsorError::new(
+                            Outcome::CeilingExceeded,
+                            "action exceeds an earlier token's max_subtree",
+                        ));
+                    }
+                }
+            }
+        }
         Ok(Authorized {
             chain: normalize(&chain, true, true),
             proof_jti: proof.jti,
