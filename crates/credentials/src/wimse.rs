@@ -7,13 +7,18 @@ use wimsey_jose::VerifyingKey;
 use wimsey_wit::{Validation, VerifiedWit};
 
 use crate::error::AuthError;
+use crate::keys::Shared;
 
 /// A trusted WIT issuer for one trust domain.
+///
+/// Clones share the keys: keys set on one with [`WitIssuer::set_keys`] are
+/// used by all of them, so a clone kept outside the
+/// [`crate::Authenticator`] can refresh the issuer's keys.
 #[derive(Debug, Clone)]
 pub struct WitIssuer {
     trust_domain: String,
     issuer: Option<String>,
-    keys: BTreeMap<String, VerifyingKey>,
+    keys: Shared<BTreeMap<String, VerifyingKey>>,
 }
 
 impl WitIssuer {
@@ -23,7 +28,7 @@ impl WitIssuer {
         Self {
             trust_domain: trust_domain.into(),
             issuer: None,
-            keys: BTreeMap::new(),
+            keys: Shared::default(),
         }
     }
 
@@ -36,9 +41,23 @@ impl WitIssuer {
 
     /// Adds a signing key selected by `kid`.
     #[must_use]
-    pub fn with_key(mut self, kid: impl Into<String>, key: VerifyingKey) -> Self {
-        self.keys.insert(kid.into(), key);
+    pub fn with_key(self, kid: impl Into<String>, key: VerifyingKey) -> Self {
+        let mut keys = (*self.keys.get()).clone();
+        keys.insert(kid.into(), key);
+        self.keys.set(keys);
         self
+    }
+
+    /// The trust domain this issuer is for.
+    #[must_use]
+    pub fn trust_domain(&self) -> &str {
+        &self.trust_domain
+    }
+
+    /// Replaces every signing key, selected by `kid`, for this issuer and
+    /// every clone of it.
+    pub fn set_keys(&self, keys: impl IntoIterator<Item = (String, VerifyingKey)>) {
+        self.keys.set(keys.into_iter().collect());
     }
 }
 
@@ -72,9 +91,10 @@ pub(crate) fn verify_wit(
         .iter()
         .find(|i| i.trust_domain == sub.trust_domain())
         .ok_or(AuthError::UntrustedDomain)?;
+    let keys = issuer.keys.get();
     let key = match header.kid {
-        Some(kid) => issuer.keys.get(&kid),
-        None if issuer.keys.len() == 1 => issuer.keys.values().next(),
+        Some(kid) => keys.get(&kid),
+        None if keys.len() == 1 => keys.values().next(),
         None => None,
     }
     .ok_or_else(|| AuthError::Wit("no trusted key".into()))?;

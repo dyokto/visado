@@ -12,12 +12,17 @@ use serde_json::Value;
 use wimsey_identifier::WorkloadIdentifier;
 
 use crate::error::AuthError;
+use crate::keys::Shared;
 
 /// The JWT-SVID signing keys of one trust domain.
+///
+/// Clones share the keys: keys set on one with [`JwtBundle::set_keys`] or
+/// [`JwtBundle::set_spiffe_bundle`] are used by all of them, so a clone kept
+/// outside the [`crate::Authenticator`] can refresh the bundle it holds.
 #[derive(Debug, Clone)]
 pub struct JwtBundle {
     trust_domain: String,
-    jwks: JwkSet,
+    jwks: Shared<JwkSet>,
 }
 
 impl JwtBundle {
@@ -26,8 +31,31 @@ impl JwtBundle {
     pub fn new(trust_domain: impl Into<String>, jwks: JwkSet) -> Self {
         Self {
             trust_domain: trust_domain.into(),
-            jwks,
+            jwks: Shared::new(jwks),
         }
+    }
+
+    /// The trust domain this bundle is for.
+    #[must_use]
+    pub fn trust_domain(&self) -> &str {
+        &self.trust_domain
+    }
+
+    /// Replaces the keys, for this bundle and every clone of it.
+    pub fn set_keys(&self, jwks: JwkSet) {
+        self.jwks.set(jwks);
+    }
+
+    /// Replaces the keys with the JWT keys of a SPIFFE trust bundle, read
+    /// as [`JwtBundle::from_spiffe_bundle`] reads one. A bundle that does not
+    /// read changes nothing.
+    ///
+    /// # Errors
+    ///
+    /// As [`JwtBundle::from_spiffe_bundle`].
+    pub fn set_spiffe_bundle(&self, bundle: &Value) -> Result<(), String> {
+        self.jwks.set(jwt_svid_keys(bundle)?);
+        Ok(())
     }
 
     /// The JWT keys of a SPIFFE trust bundle (a JWK set whose keys carry
@@ -41,26 +69,31 @@ impl JwtBundle {
         trust_domain: impl Into<String>,
         bundle: &Value,
     ) -> Result<Self, String> {
-        let keys = bundle
-            .get("keys")
-            .and_then(Value::as_array)
-            .ok_or("not a JWK set")?;
-        let mut jwks = JwkSet { keys: Vec::new() };
-        for key in keys {
-            if key.get("use").and_then(Value::as_str) != Some("jwt-svid") {
-                continue;
-            }
-            let jwk: Jwk = serde_json::from_value(key.clone()).map_err(|e| e.to_string())?;
-            if jwk.common.key_id.is_none() {
-                return Err("a jwt-svid key has no kid".into());
-            }
-            jwks.keys.push(jwk);
-        }
-        if jwks.keys.is_empty() {
-            return Err("no key with use jwt-svid".into());
-        }
-        Ok(Self::new(trust_domain, jwks))
+        Ok(Self::new(trust_domain, jwt_svid_keys(bundle)?))
     }
+}
+
+/// Every key with `use` `jwt-svid` in a SPIFFE trust bundle.
+fn jwt_svid_keys(bundle: &Value) -> Result<JwkSet, String> {
+    let keys = bundle
+        .get("keys")
+        .and_then(Value::as_array)
+        .ok_or("not a JWK set")?;
+    let mut jwks = JwkSet { keys: Vec::new() };
+    for key in keys {
+        if key.get("use").and_then(Value::as_str) != Some("jwt-svid") {
+            continue;
+        }
+        let jwk: Jwk = serde_json::from_value(key.clone()).map_err(|e| e.to_string())?;
+        if jwk.common.key_id.is_none() {
+            return Err("a jwt-svid key has no kid".into());
+        }
+        jwks.keys.push(jwk);
+    }
+    if jwks.keys.is_empty() {
+        return Err("no key with use jwt-svid".into());
+    }
+    Ok(jwks)
 }
 
 #[derive(Deserialize)]
@@ -129,9 +162,10 @@ pub(crate) fn verify(
         .iter()
         .find(|b| b.trust_domain == sub.trust_domain())
         .ok_or(AuthError::JwtSvidUntrustedDomain)?;
+    let jwks = bundle.jwks.get();
     let jwk = match &header.kid {
-        Some(kid) => bundle.jwks.find(kid),
-        None if bundle.jwks.keys.len() == 1 => bundle.jwks.keys.first(),
+        Some(kid) => jwks.find(kid),
+        None if jwks.keys.len() == 1 => jwks.keys.first(),
         None => None,
     }
     .ok_or_else(|| AuthError::JwtSvid("no trusted key".into()))?;
