@@ -36,12 +36,16 @@ fn verifier() -> Verifier {
 /// Root held by key 1 granting `crm.*` with a row cap; child held by key 2
 /// narrowed to `crm.read`.
 fn chain_with(child_constraints: &Value) -> Vec<String> {
+    chain_rooted(&json!([{ "key": "rows", "max": 1000 }]), child_constraints)
+}
+
+fn chain_rooted(root_constraints: &Value, child_constraints: &Value) -> Vec<String> {
     let root = asor_sign(&asor_root_claims(
         "r",
         "orchestrator",
         &pop_key(1),
         &json!(["crm.*"]),
-        &json!([{ "key": "rows", "max": 1000 }]),
+        root_constraints,
         AUD,
         NOW,
         5,
@@ -227,6 +231,53 @@ fn cumulative_constraints_need_a_held_total() {
         )),
         Some(Outcome::CeilingExceeded)
     );
+}
+
+#[test]
+fn an_earlier_max_subtree_bounds_the_action_too() {
+    // asor-04 §6 step 8: the root's `max_subtree` is checked against the
+    // root's subtree total as well as the leaf's against its own, unless the
+    // leaf's is an allocation set by a single-writer allocator.
+    struct Totals {
+        root: Option<f64>,
+        leaf: f64,
+        allocated: bool,
+    }
+    impl RunningTotals for Totals {
+        fn total(&self, jti: &str, key: &str, kind: Cumulative) -> Option<f64> {
+            match (jti, key, kind) {
+                ("r", "calls", Cumulative::Subtree) => self.root,
+                ("c", "calls", Cumulative::Subtree) => Some(self.leaf),
+                _ => None,
+            }
+        }
+        fn allocated(&self) -> bool {
+            self.allocated
+        }
+    }
+    let chain = chain_rooted(
+        &json!([{ "key": "calls", "max_subtree": 10 }]),
+        &json!([{ "key": "calls", "max_subtree": 5 }]),
+    );
+    let p = proof(&chain, 2, "p1");
+    let check = |root, allocated| {
+        let totals = Totals {
+            root,
+            leaf: 2.0,
+            allocated,
+        };
+        run(&chain, &p, "crm.read", "{}", Some(&totals), None)
+    };
+    assert_eq!(check(Some(10.0), false), Ok(()));
+    // The leaf's own total is within 5, but the root's subtree is past 10.
+    assert_eq!(
+        outcome(check(Some(11.0), false)),
+        Some(Outcome::CeilingExceeded)
+    );
+    // Nobody holds the root's subtree total.
+    assert_eq!(outcome(check(None, false)), Some(Outcome::CeilingExceeded));
+    // Coordinated allocation: the leaf's balance is all step 8 checks.
+    assert_eq!(check(None, true), Ok(()));
 }
 
 #[test]

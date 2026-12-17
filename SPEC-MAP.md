@@ -1,6 +1,6 @@
 # Spec map
 
-Pinned revisions and where the code departs from them. Checked 2026-11-22.
+Pinned revisions and where the code departs from them. Checked 2026-12-18.
 
 ## Pinned revisions
 
@@ -10,8 +10,8 @@ Pinned revisions and where the code departs from them. Checked 2026-11-22.
 | [draft-ietf-wimse-aims](https://datatracker.ietf.org/doc/draft-ietf-wimse-aims/01/) | -01 | `visado-extauthz` (audit) | Reference composition for the pipeline. The §11 minimum audit record is implemented ([docs/audit.md](docs/audit.md)). Choices beyond §11: `audit_version` versions the schema; the tamper evidence §11 requires is a per-process hash chain (`seq`, `prev`, `hash`: SHA-256 over the members in schema order); posture is `auth_method`, `sender_constrained` (proof of possession or bearer) and `pdp`; the delegation is `chain_profile`, `chain_issuer`, `chain_hops`, `chain_actors` (every hop's actor, a JSON array encoded as a string since each member is one field of a tracing event) and `depth_semantics` (how `del_max_depth` was read); `remediation` is what the caller can do about this decision (`none`, `reauthenticate`, `retry_later`, `refused`), caused by `reason` and `detail`. The chain detects a record changed, removed or inserted inside a copy of the log; it does not detect records cut from the end, everything after a restart dropped, or a whole log rewritten as a new chain. A denial caused by a received Shared Signal (below) is recorded like any other, with its `ssf.*` code as `reason` and the event time and token `iat` as `detail` |
 | [draft-ietf-oauth-identity-assertion-authz-grant](https://datatracker.ietf.org/doc/draft-ietf-oauth-identity-assertion-authz-grant/06/) | -06 | (planned) | |
 | [draft-niyikiza-oauth-attenuating-agent-tokens](https://datatracker.ietf.org/doc/draft-niyikiza-oauth-attenuating-agent-tokens/02/) | -02 | `visado-chain-aat` | §8 chain and PoP verification; 229/229 published vectors. Enforced by the gate (`docs/bindings.md`) |
-| [draft-asor-wimse-agent-delegation-chain](https://datatracker.ietf.org/doc/draft-asor-wimse-agent-delegation-chain/03/) | -03 | `visado-chain-asor` | §6 steps 1 to 8; 36/36 published vectors and 27 own status list vectors. Enforced by the gate (`docs/bindings.md`) |
-| [draft-ietf-oauth-status-list](https://datatracker.ietf.org/doc/draft-ietf-oauth-status-list/21/) | -21 | `visado-chain-asor`, `visado` | Status List Tokens in JWT format (§5.1) and their validation (§8.3), for asor step 7; HTTP fetch (§8.1, §8.2). No CWT, no aggregation (§9), no historical resolution (§8.4) |
+| [draft-asor-wimse-agent-delegation-chain](https://datatracker.ietf.org/doc/draft-asor-wimse-agent-delegation-chain/04/) | -04 | `visado-chain-asor` | §6 steps 1 to 8; 39/39 published vectors and 27 own status list vectors. Enforced by the gate (`docs/bindings.md`). The token format is the -03's, so the profile is still named `asor-03` in the chain view and the audit record |
+| [draft-ietf-oauth-status-list](https://datatracker.ietf.org/doc/draft-ietf-oauth-status-list/22/) | -22 | `visado-chain-asor`, `visado` | Status List Tokens in JWT format (§5.1) and their validation (§8.3), for asor step 7; HTTP fetch (§8.1, §8.2). No CWT, no aggregation (§9), no historical resolution (§8.4) |
 | [RFC 8693](https://www.rfc-editor.org/rfc/rfc8693) OAuth 2.0 Token Exchange | RFC | `visado-chain-act` | §4.1 `act` claim of an access token read as a chain; 20 own vectors (two from the RFC's figures). Enforced by the gate (`docs/bindings.md`). No token endpoint, no `may_act` |
 | [RFC 9449](https://www.rfc-editor.org/rfc/rfc9449.html) (DPoP) | RFC | `visado-chain` (`dpop`), `visado-credentials` | Proof checks of §4.3, the §7.1 resource server rules for DPoP-bound access tokens and resource server nonces (§9, with §8 and §8.2); also the asor leaf proof. No authorization server side (§5, §10) |
 | [OpenID AuthZEN Authorization API](https://openid.net/specs/authorization-api-1_0.html) | 1.0 Final | `visado-authzen` | Single evaluation and metadata discovery; the server uses a configured endpoint |
@@ -65,7 +65,7 @@ No divergences: all 229 vectors in [conformance/aat](conformance/aat/) give the 
 
 ## asor: known divergences and choices
 
-No divergences on the vectors: all 36 in [conformance/asor](conformance/asor/) give the expected verdict and the expected Table 2 outcome. The published set has no `status` claims; step 7 is tested by visado's own vectors in [conformance/asor-status](conformance/asor-status/). The rows below are where visado chose, or where it differs from the reference implementation (attenu-guard 0.22.0) on inputs no vector covers.
+No divergences on the vectors: all 39 in [conformance/asor](conformance/asor/) give the expected verdict and the expected Table 2 outcome. The published set has no `status` claims; step 7 is tested by visado's own vectors in [conformance/asor-status](conformance/asor-status/). The rows below are where visado chose, or where it differs from the reference implementation (attenu-guard 0.23.0) on inputs no vector covers.
 
 | Topic | Draft | visado |
 | --- | --- | --- |
@@ -78,11 +78,11 @@ No divergences on the vectors: all 36 in [conformance/asor](conformance/asor/) g
 | A `par_hash` of the wrong length | Step 2 | `par_hash_mismatch`; one that is not base64url is `malformed` |
 | `NaN` or `Infinity` literals | `non_finite` | Not JSON, so `malformed`. A number that overflows a double, such as `1e400`, is `non_finite` |
 | A child's `del_max_depth` | Rule 5 only; step 3 checks the root's (§6) | Checked for rule 5 against the nearest ancestor that carries one, and not used as a depth cap. `Hop::max_depth` is the root's `del_max_depth - 1` on every hop |
-| Step 7, status lists | Deny when status cannot be established; a cached answer is trusted for its time to live | Token Status List (-21) in JWT format, from lists the operator configures; the gate never fetches a URI taken from a token. A cached list is trusted until `fetched_at + min(ttl, max_age)` (default `max_age` 300 s) and never past its `exp`. `INVALID` and `SUSPENDED` are `revoked`; any value but `VALID` is `status_unknown`, as is an index past the end of the list or a `status` claim without `status_list`. A `status` claim of the wrong shape is `malformed`. A token without one is not checked |
+| Step 7, status lists | Deny when status cannot be established; a cached answer is trusted for its time to live | Token Status List (-22) in JWT format, from lists the operator configures; the gate never fetches a URI taken from a token. A cached list is trusted until `fetched_at + min(ttl, max_age)` (default `max_age` 300 s) and never past its `exp`. `INVALID` and `SUSPENDED` are `revoked`; any value but `VALID` is `status_unknown`, as is an index past the end of the list or a `status` claim without `status_list`. A `status` claim of the wrong shape is `malformed`. A token without one is not checked |
 | Status list signer | Not defined; §11.3 of the status list draft suggests the token issuer's key | Separately configured keys (`StatusListVerifier`); `Ed25519` and `ES256`. A list with `iss` must name the key's issuer |
 | Status list `iat`, `exp`, `nbf`, `ttl` | NumericDate; `ttl` a positive number | Integers only. `iat` required; `exp` and `nbf` checked at fetch and `exp` again at each request. A fetched list issued before the one held is refused (rollback) and the held one kept |
 | Revoked parent | By local policy, treat the whole subtree as revoked | Every token in the chain is checked, so a revoked ancestor denies the chain |
-| Cumulative constraints | Checked where the running total is held (step 8) | The library takes a `RunningTotals` source; the gate holds none, so a leaf with `max_lifetime` or `max_subtree` denies every call (`ceiling_exceeded`) |
+| Cumulative constraints | Checked where the running total is held (step 8). Under shared accounting a `max_subtree` of every earlier `DT_i` is checked against the total of that token's subtree too; under coordinated allocation only the leaf's allocation is (§9.4) | The library takes a `RunningTotals` source. It asks for the leaf's totals and, unless the source says the leaf's `max_subtree` is an allocation (`RunningTotals::allocated`), for each earlier token's `max_subtree` total by that token's `jti`; a total it does not get denies. Debiting them as one operation is the source's job. The gate holds no totals, so a leaf with `max_lifetime` or `max_subtree` denies every call (`ceiling_exceeded`) |
 | Per-action constraint with no matching parameter | Not defined | Denied (`ceiling_exceeded`), so an upstream default for an omitted argument cannot pass a ceiling. attenu-guard leaves it unbounded. A parameter of the wrong type is also `ceiling_exceeded` |
 | Step 8 order | Audience, then the action against the leaf authority | Audience, scope, then each constraint in the token's order; the first failure is reported (attenu-guard collects every failing constraint) |
 | DPoP proof | RFC 9449 | `typ` `dpop+jwt`, `Ed25519` or `ES256` with a public `jwk` whose thumbprint is the leaf `cnf.jkt`; `htm` and `htu` (without query or fragment, normalized as in the DPoP section below) match the request; `iat` at most 60 s behind now and `max_proof_skew` (default 5 s) ahead; `ath` required, over the leaf token; `jti` at most 256 bytes and accepted once per leaf key in each process. With `[dpop] require_nonce`, a `nonce` visado issued is required as well (RFC 9449 §4.3 item 10, §11.3); a proof refused only for it is reported as `dpop.nonce_*` with a 401 and a fresh nonce rather than `holder_binding_failed` |
@@ -91,7 +91,7 @@ No divergences on the vectors: all 36 in [conformance/asor](conformance/asor/) g
 | HTTP binding | Not defined | `Agent-Delegation-Chain` and `DPoP` headers; the format is chosen by the header, not by `typ`. The MCP tool name is the action's scope and its arguments the parameters (see `docs/bindings.md`) |
 | Who may present a chain | The DPoP key holder | Only a WIT caller or an mTLS caller with an Ed25519 or P-256 certificate key, and the leaf `cnf.jkt` must be that key; bearer-only callers are denied (`chain.unbound_caller`) and a DPoP client is `chain.proof_conflict` |
 | Principal and a forwarded Txn-Token | Not defined | The chain's `sub` must be the forwarded Transaction Token's `sub` (`chain.principal_mismatch`) |
-| -01 vectors | Do not conform to -03 | Not run: every one lacks `cnf` and `client_id` |
+| -01 vectors | Do not conform to -03 or -04 | Not run: every one lacks `cnf` and `client_id` |
 
 ## RFC 8693 act: choices
 
@@ -116,7 +116,7 @@ RFC 8693 publishes no test vectors. [conformance/act](conformance/act/) has visa
 
 ## Invariant engine and authority algebras: choices
 
-Every chain goes through the format-neutral invariant engine after its format's checks (see `docs/design.md`). It agrees with every AAT, asor-03, asor status and act vector; [conformance/chain-invariants](conformance/chain-invariants/) has its own 39 cases. Where it is stricter than a draft, the engine's rule wins and the request is denied with its `chain.*` code.
+Every chain goes through the format-neutral invariant engine after its format's checks (see `docs/design.md`). It agrees with every AAT, asor, asor status and act vector; [conformance/chain-invariants](conformance/chain-invariants/) has its own 39 cases. Where it is stricter than a draft, the engine's rule wins and the request is denied with its `chain.*` code.
 
 | Topic | Draft | visado |
 | --- | --- | --- |

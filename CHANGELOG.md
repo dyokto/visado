@@ -4,6 +4,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed
+
+- `visado-chain-asor` follows draft-asor-wimse-agent-delegation-chain-04. Step 8 also checks the `max_subtree` of every earlier token in the chain against the total of that token's subtree, asked of `RunningTotals` by that token's `jti`, and denies if one is not held or is over its bound. A source whose leaf `max_subtree` is an allocation set by a single-writer allocator returns `true` from the new `RunningTotals::allocated`, and step 8 then checks only the leaf. The gate holds no totals, so it is unchanged: a leaf with a cumulative constraint still denies every call.
+- The asor vectors are the -04 set from attenu-guard 0.23.0: 39, three of them new at the `exp` bound of step 5. All pass.
+- Token Status List pinned at -22, which changes only the CBOR form.
+
 ## [0.6.0] - 2026-12-11
 
 TLS moves from ring to aws-lc-rs with post-quantum key exchange. Breaking for library users: `visado-extauthz` implements the `Authorization` service of envoy-types 0.8, so applications must move to envoy-types 0.8 with it, and `visado-authzen` built with `default-features = false` no longer installs a crypto provider unless the `aws-lc-rs` or `ring` feature is on.
