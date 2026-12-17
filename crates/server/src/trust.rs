@@ -189,11 +189,13 @@ impl TrustRefresh {
                 let mut last = None;
                 // A failed fetch waits as long as the last good bundle asked.
                 let mut hint = None;
+                let mut since = std::time::Instant::now();
                 loop {
                     let wait = match shared.refresh_one(source, &mut last).await {
                         Ok(new_hint) => {
                             held = true;
                             hint = new_hint;
+                            since = std::time::Instant::now();
                             shared.next(&source.origin, hint)
                         }
                         Err(e) => {
@@ -201,6 +203,7 @@ impl TrustRefresh {
                                 keys = source.keys.name(),
                                 source = %source.origin,
                                 error = %e,
+                                held_for_secs = since.elapsed().as_secs(),
                                 "trusted keys not refreshed; keeping the keys held"
                             );
                             let next = shared.next(&source.origin, hint);
@@ -461,9 +464,13 @@ mod tests {
             .as_array_mut()
             .unwrap()
             .push(json!({ "kty": "OKP", "crv": "P-256", "x": "AAAA", "kid": "k2" }));
-        for bad in [json!({ "keys": [] }), odd, json!({ "keys": "none" })] {
-            assert!(open.apply(bad.to_string().as_bytes()).is_err(), "{bad}");
-            assert!(accepts(&auth, &at), "{bad}");
+        for (case, bad) in [
+            ("empty", json!({ "keys": [] })),
+            ("no thumbprint", odd),
+            ("not a set", json!({ "keys": "none" })),
+        ] {
+            assert!(open.apply(bad.to_string().as_bytes()).is_err(), "{case}");
+            assert!(accepts(&auth, &at), "{case}");
         }
 
         let wit = WitIssuer::new(TRUST_DOMAIN);
