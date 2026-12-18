@@ -224,3 +224,37 @@ fn bundles_and_audiences_are_checked() {
     assert!(without_audience.check().is_err());
     assert!(authenticator().check().is_ok());
 }
+
+/// A clone of the bundle kept outside the authenticator replaces its keys,
+/// and a bundle that does not read keeps the keys held.
+#[test]
+fn a_bundle_clone_replaces_the_keys() {
+    let bundle = JwtBundle::new(TRUST_DOMAIN, jsonwebtoken::jwk::JwkSet { keys: Vec::new() });
+    let auth = Authenticator::new()
+        .with_jwt_bundle(bundle.clone())
+        .with_jwt_svid_audience(AUDIENCE);
+    let token = bearer(&jwt_svid(AGENT, AUDIENCE, NOW + 300));
+    assert!(failure(&auth, &token).starts_with("jwt_svid.invalid"));
+
+    bundle.set_spiffe_bundle(&jwt_bundle()).unwrap();
+    assert_eq!(
+        run(&auth, &[("authorization", &token)]).unwrap().caller,
+        AGENT
+    );
+
+    for bad in [
+        json!({ "keys": [] }),
+        json!({ "keys": [{ "kty": "EC", "use": "x509-svid" }] }),
+        json!({ "keys": [{ "kty": "EC", "use": "jwt-svid", "crv": "P-256" }] }),
+        json!("not a bundle"),
+    ] {
+        assert!(bundle.set_spiffe_bundle(&bad).is_err(), "{bad}");
+        assert_eq!(
+            run(&auth, &[("authorization", &token)]).unwrap().caller,
+            AGENT
+        );
+    }
+
+    bundle.set_keys(jsonwebtoken::jwk::JwkSet { keys: Vec::new() });
+    assert!(failure(&auth, &token).starts_with("jwt_svid.invalid"));
+}

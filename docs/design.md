@@ -33,12 +33,13 @@ inbound request (via Envoy / Istio / agentgateway ext_authz)
 | `wit-wpt` | `Workload-Identity-Token` + `Authorization: WPT` | `wimsey-wit`, `wimsey-wpt` |
 | `wit-httpsig` | WIT + RFC 9421 signature | `wimsey-httpsig` (needs `with_request_body` for digests) |
 | `mtls` | peer certificate from `CheckRequest.attributes.source` | `wimsey-mtls`, SPIFFE X.509-SVID, one CA per trust domain |
-| `jwt-svid` | bearer JWT-SVID | `jsonwebtoken`, SPIFFE bundle file per trust domain |
-| `oauth-at` | bearer or DPoP-bound access token | `jsonwebtoken` (RS256 needed for Dex and Keycloak), configured JWKS |
+| `jwt-svid` | bearer JWT-SVID | `jsonwebtoken`, SPIFFE bundle file or bundle endpoint per trust domain |
+| `oauth-at` | bearer or DPoP-bound access token | `jsonwebtoken` (RS256 needed for Dex and Keycloak), configured JWKS file or `jwks_uri` |
 
 Trust rules:
 
 - Trust anchors and JWKS locations are configured per trust domain. Keys are never fetched from URLs found inside a token.
+- Issuer keys are kept current without a restart (see [Key refresh](bindings.md#key-refresh)). A key file is read again every 30 seconds; a SPIFFE bundle endpoint is fetched every `spiffe_refresh_hint` seconds and an OAuth `jwks_uri` every `[key_fetch] refresh`. A file or response that does not read keeps the keys held.
 - Audience is an exact string match.
 - Clock leeway is 30 s, at most 60 s (`Authenticator::with_leeway`); the server file does not set it.
 - WPT `jti`, HTTP signature `nonce` and DPoP `jti` replay are checked against bounded caches, one per proof type, each with a per-caller quota (see [bindings.md](bindings.md#replay)).

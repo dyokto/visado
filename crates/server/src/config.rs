@@ -17,6 +17,7 @@ use wimsey_jose::{Jwk, PrivateJwk, VerifyingKey};
 use crate::pdp_tls::PdpTlsFiles;
 use crate::ssf::{Delivery, SsfRuntime, Stream};
 use crate::status::{Source, StatusRefresh};
+use crate::trust::{Keys, Origin, TrustRefresh};
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -81,6 +82,9 @@ pub struct Config {
     pub wit_issuers: Vec<WitIssuerConfig>,
     #[serde(default)]
     pub oauth_issuers: Vec<OAuthIssuerConfig>,
+    /// How `jwks_uri` and `bundle_endpoint` are fetched.
+    #[serde(default)]
+    pub key_fetch: KeyFetchConfig,
     #[serde(default)]
     pub telemetry: Option<TelemetryConfig>,
     #[serde(default)]
@@ -353,14 +357,70 @@ pub struct JwtSvidConfig {
     pub trust_bundles: Vec<JwtBundleConfig>,
 }
 
-/// The JWT signing keys for one trust domain.
+/// The JWT signing keys for one trust domain: exactly one of `bundle_file`
+/// and `bundle_endpoint`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct JwtBundleConfig {
     pub trust_domain: String,
     /// A SPIFFE trust bundle (JWK set); keys with `use` `jwt-svid` are used.
-    pub bundle_file: PathBuf,
+    /// Read at startup and every 30 seconds after.
+    #[serde(default)]
+    pub bundle_file: Option<PathBuf>,
+    /// A SPIFFE bundle endpoint URL (SPIFFE Federation §4, `https_web`
+    /// profile), fetched every `spiffe_refresh_hint` seconds.
+    #[serde(default)]
+    pub bundle_endpoint: Option<String>,
 }
+
+/// Fetching `[[oauth_issuers]] jwks_uri` and `[[jwt_svid.trust_bundles]]
+/// bundle_endpoint`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct KeyFetchConfig {
+    /// Seconds between fetches of a `jwks_uri`, and of a bundle endpoint
+    /// whose bundle has no `spiffe_refresh_hint`.
+    #[serde(default = "default_key_refresh")]
+    pub refresh: u64,
+    /// Timeout of one fetch, in milliseconds.
+    #[serde(default = "default_key_fetch_timeout_ms")]
+    pub timeout_ms: u64,
+    /// PEM CA bundle the servers' certificates must chain to, in place of
+    /// the system roots.
+    #[serde(default)]
+    pub ca_file: Option<PathBuf>,
+    /// PEM client certificate (chain) presented to the servers, for one
+    /// that asks for a client certificate. Needs `client_key_file`.
+    #[serde(default)]
+    pub client_cert_file: Option<PathBuf>,
+    /// The private key for `client_cert_file`.
+    #[serde(default)]
+    pub client_key_file: Option<PathBuf>,
+}
+
+impl Default for KeyFetchConfig {
+    fn default() -> Self {
+        Self {
+            refresh: default_key_refresh(),
+            timeout_ms: default_key_fetch_timeout_ms(),
+            ca_file: None,
+            client_cert_file: None,
+            client_key_file: None,
+        }
+    }
+}
+
+/// Five minutes, as SPIFFE Federation §4.1 recommends without a hint.
+const fn default_key_refresh() -> u64 {
+    300
+}
+
+const fn default_key_fetch_timeout_ms() -> u64 {
+    5000
+}
+
+/// The shortest and longest `[key_fetch] refresh`, in seconds.
+const KEY_REFRESH_RANGE: std::ops::RangeInclusive<u64> = 10..=86_400;
 
 /// mTLS with X.509-SVIDs. The proxy must terminate the client's TLS itself and
 /// pass the peer certificate (Envoy: `include_peer_certificate`).
@@ -598,17 +658,26 @@ pub struct WitIssuerConfig {
     /// Single keys, each in its own JWK file.
     #[serde(default)]
     pub keys: Vec<KeyFile>,
-    /// A JWK set, such as a SPIRE WIT bundle. Read at startup.
+    /// A JWK set, such as a SPIRE WIT bundle. Read at startup and every 30
+    /// seconds after.
     #[serde(default)]
     pub jwks_file: Option<PathBuf>,
 }
 
+/// One OAuth authorization server: exactly one of `jwks_file` and
+/// `jwks_uri`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct OAuthIssuerConfig {
     pub issuer: String,
     pub audience: String,
-    pub jwks_file: PathBuf,
+    /// The issuer's JWK set, read at startup and every 30 seconds after.
+    #[serde(default)]
+    pub jwks_file: Option<PathBuf>,
+    /// The issuer's `jwks_uri` (RFC 8414 §2), fetched every
+    /// `[key_fetch] refresh` seconds.
+    #[serde(default)]
+    pub jwks_uri: Option<String>,
     /// Prefix for `sub` and `client_id`; required when several issuers are trusted.
     #[serde(default)]
     pub subject_prefix: Option<String>,
@@ -691,6 +760,8 @@ pub struct Loaded {
     pub asor_status: Option<StatusRefresh>,
     pub dpop_nonce_keys: Option<NonceKeys>,
     pub ssf: Option<SsfRuntime>,
+    /// The key files and URLs to keep reading.
+    pub trust: TrustRefresh,
 }
 
 impl Config {
@@ -834,6 +905,43 @@ impl Config {
                 return Err(format!("duplicate oauth_issuers issuer {}", issuer.issuer));
             }
         }
+        self.validate_key_fetch()
+    }
+
+    /// `[key_fetch]`, and where each issuer's keys come from.
+    fn validate_key_fetch(&self) -> Result<(), String> {
+        for issuer in &self.oauth_issuers {
+            check_key_source(
+                &format!("oauth_issuers {}", issuer.issuer),
+                ["jwks_file", "jwks_uri"],
+                issuer.jwks_file.as_ref(),
+                issuer.jwks_uri.as_deref(),
+            )?;
+        }
+        for bundle in self.jwt_svid.iter().flat_map(|j| &j.trust_bundles) {
+            check_key_source(
+                &format!("jwt_svid.trust_bundles {}", bundle.trust_domain),
+                ["bundle_file", "bundle_endpoint"],
+                bundle.bundle_file.as_ref(),
+                bundle.bundle_endpoint.as_deref(),
+            )?;
+        }
+        let fetch = &self.key_fetch;
+        if !KEY_REFRESH_RANGE.contains(&fetch.refresh) {
+            return Err(format!(
+                "key_fetch.refresh must be {}..={} seconds",
+                KEY_REFRESH_RANGE.start(),
+                KEY_REFRESH_RANGE.end()
+            ));
+        }
+        if !(1..=60_000).contains(&fetch.timeout_ms) {
+            return Err("key_fetch.timeout_ms must be 1..=60000".into());
+        }
+        if fetch.client_cert_file.is_some() != fetch.client_key_file.is_some() {
+            return Err(
+                "key_fetch.client_cert_file and key_fetch.client_key_file go together".into(),
+            );
+        }
         Ok(())
     }
 
@@ -956,29 +1064,18 @@ impl Config {
         if let Some(header) = &self.user_token_header {
             authenticator = authenticator.with_user_token_header(header);
         }
-        for issuer in self.wit_issuers {
-            let mut wit = WitIssuer::new(issuer.trust_domain);
-            if let Some(iss) = issuer.issuer {
-                wit = wit.expect_issuer(iss);
-            }
-            for key in issuer.keys {
-                let jwk: Jwk = read_json(&base.join(&key.jwk_file))?;
-                let verifying = jwk
-                    .to_verifying_key()
-                    .map_err(|e| format!("{}: {e}", key.jwk_file.display()))?;
-                wit = wit.with_key(key.kid, verifying);
-            }
-            if let Some(file) = &issuer.jwks_file {
-                let path = base.join(file);
-                let set: JwkSet = read_json(&path)?;
-                for (kid, verifying) in set.verifying_keys(&path)? {
-                    wit = wit.with_key(kid, verifying);
-                }
-            }
-            authenticator = authenticator.with_wit_issuer(wit);
-        }
-        let authenticator = with_oauth_issuers(authenticator, self.oauth_issuers, &anchors, base)?;
-        let mut authenticator = with_svid_bundles(authenticator, self.mtls, self.jwt_svid, base)?;
+        let mut trust = TrustRefresh {
+            sources: Vec::new(),
+            refresh: Duration::from_secs(self.key_fetch.refresh),
+            timeout: Duration::from_millis(self.key_fetch.timeout_ms),
+            tls: self.key_fetch.tls_files(base),
+        };
+        authenticator = with_wit_issuers(authenticator, self.wit_issuers, base, &mut trust)?;
+        let authenticator =
+            with_oauth_issuers(authenticator, self.oauth_issuers, anchors, base, &mut trust);
+        let mut authenticator =
+            with_svid_bundles(authenticator, self.mtls, self.jwt_svid, base, &mut trust)?;
+        trust.load_files()?;
         let dpop_nonce_keys = if self.dpop.require_nonce {
             let (nonces, keys) = self.dpop.nonces(base)?;
             authenticator = authenticator.with_dpop_nonces(nonces);
@@ -1046,6 +1143,7 @@ impl Config {
             asor_status,
             dpop_nonce_keys,
             ssf,
+            trust,
         })
     }
 }
@@ -1069,6 +1167,24 @@ impl Config {
             }
         }
         Ok(thumbprints)
+    }
+}
+
+impl KeyFetchConfig {
+    /// The TLS files, if any are set, relative to `base`.
+    fn tls_files(&self, base: &Path) -> Option<PdpTlsFiles> {
+        if self.ca_file.is_none() && self.client_cert_file.is_none() {
+            return None;
+        }
+        let join = |file: &PathBuf| base.join(file);
+        Some(PdpTlsFiles {
+            ca: self.ca_file.as_ref().map(join),
+            identity: self
+                .client_cert_file
+                .as_ref()
+                .map(join)
+                .zip(self.client_key_file.as_ref().map(join)),
+        })
     }
 }
 
@@ -1127,44 +1243,77 @@ fn read_nonce_key(path: &Path) -> Result<Vec<u8>, String> {
     Ok(key)
 }
 
-/// Adds the OAuth issuers. A key that is also a chain trust anchor key
-/// (`anchors`, by RFC 7638 thumbprint) is refused: a delegation token it
-/// signs would verify as an access token.
+/// Adds the WIT issuers. A `jwks_file` is left to `trust` to read.
+fn with_wit_issuers(
+    mut authenticator: Authenticator,
+    issuers: Vec<WitIssuerConfig>,
+    base: &Path,
+    trust: &mut TrustRefresh,
+) -> Result<Authenticator, String> {
+    for issuer in issuers {
+        let mut wit = WitIssuer::new(issuer.trust_domain);
+        if let Some(iss) = issuer.issuer {
+            wit = wit.expect_issuer(iss);
+        }
+        let mut fixed = Vec::new();
+        for key in issuer.keys {
+            let jwk: Jwk = read_json(&base.join(&key.jwk_file))?;
+            let verifying = jwk
+                .to_verifying_key()
+                .map_err(|e| format!("{}: {e}", key.jwk_file.display()))?;
+            fixed.push((key.kid, verifying));
+        }
+        wit.set_keys(fixed.clone());
+        if let Some(file) = &issuer.jwks_file {
+            trust.sources.push(crate::trust::Source {
+                keys: Keys::Wit {
+                    issuer: wit.clone(),
+                    fixed,
+                },
+                origin: Origin::File(base.join(file)),
+            });
+        }
+        authenticator = authenticator.with_wit_issuer(wit);
+    }
+    Ok(authenticator)
+}
+
+/// Adds the OAuth issuers, with no keys until `trust` reads them. A key
+/// that is also a chain trust anchor key (`anchors`, by RFC 7638
+/// thumbprint) is refused: a delegation token it signs would verify as an
+/// access token.
 fn with_oauth_issuers(
     mut authenticator: Authenticator,
     issuers: Vec<OAuthIssuerConfig>,
-    anchors: &BTreeMap<String, String>,
+    anchors: BTreeMap<String, String>,
     base: &Path,
-) -> Result<Authenticator, String> {
+    trust: &mut TrustRefresh,
+) -> Authenticator {
+    let anchors = Arc::new(anchors);
     for issuer in issuers {
-        let jwks: jsonwebtoken::jwk::JwkSet = read_json(&base.join(&issuer.jwks_file))?;
-        for key in &jwks.keys {
-            // A key that cannot be thumbprinted cannot be compared with the
-            // anchors, so it is not trusted at all.
-            let thumbprint = key
-                .thumbprint(jsonwebtoken::jwk::ThumbprintHash::SHA256)
-                .map_err(|e| {
-                    format!(
-                        "oauth_issuers {}: a key in {} has no RFC 7638 thumbprint: {e}",
-                        issuer.issuer,
-                        issuer.jwks_file.display(),
-                    )
-                })?;
-            if let Some(anchor) = anchors.get(&thumbprint) {
-                return Err(format!(
-                    "oauth_issuers {}: a key in {} is also the {anchor} trust anchor key; a delegation token it signs would verify as an access token, so the two need different keys",
-                    issuer.issuer,
-                    issuer.jwks_file.display(),
-                ));
-            }
-        }
-        let mut oauth = OAuthIssuer::new(issuer.issuer, issuer.audience, jwks);
+        let mut oauth = OAuthIssuer::new(
+            issuer.issuer,
+            issuer.audience,
+            jsonwebtoken::jwk::JwkSet { keys: Vec::new() },
+        );
         if let Some(prefix) = issuer.subject_prefix {
             oauth = oauth.with_subject_prefix(prefix);
         }
+        let origin = match (issuer.jwks_file, issuer.jwks_uri) {
+            (Some(file), _) => Origin::File(base.join(file)),
+            (None, Some(uri)) => Origin::Url(uri),
+            (None, None) => unreachable!("validate checks for one source"),
+        };
+        trust.sources.push(crate::trust::Source {
+            keys: Keys::OAuth {
+                issuer: oauth.clone(),
+                anchors: Arc::clone(&anchors),
+            },
+            origin,
+        });
         authenticator = authenticator.with_oauth_issuer(oauth);
     }
-    Ok(authenticator)
+    authenticator
 }
 
 /// Adds the SPIFFE trust bundles: X.509 CAs for mTLS and JWT keys for
@@ -1174,6 +1323,7 @@ fn with_svid_bundles(
     mtls: Option<MtlsConfig>,
     jwt_svid: Option<JwtSvidConfig>,
     base: &Path,
+    trust: &mut TrustRefresh,
 ) -> Result<Authenticator, String> {
     for bundle in mtls.map(|m| m.trust_bundles).unwrap_or_default() {
         let path = base.join(&bundle.ca_file);
@@ -1184,10 +1334,19 @@ fn with_svid_bundles(
     }
     if let Some(jwt) = jwt_svid {
         for bundle in jwt.trust_bundles {
-            let path = base.join(&bundle.bundle_file);
-            let json: serde_json::Value = read_json(&path)?;
-            let trusted = JwtBundle::from_spiffe_bundle(bundle.trust_domain, &json)
-                .map_err(|e| format!("{}: {e}", path.display()))?;
+            let trusted = JwtBundle::new(
+                bundle.trust_domain,
+                jsonwebtoken::jwk::JwkSet { keys: Vec::new() },
+            );
+            let origin = match (bundle.bundle_file, bundle.bundle_endpoint) {
+                (Some(file), _) => Origin::File(base.join(file)),
+                (None, Some(url)) => Origin::Url(url),
+                (None, None) => unreachable!("validate checks for one source"),
+            };
+            trust.sources.push(crate::trust::Source {
+                keys: Keys::Spiffe(trusted.clone()),
+                origin,
+            });
             authenticator = authenticator.with_jwt_bundle(trusted);
         }
         for audience in jwt.audiences {
@@ -1568,7 +1727,7 @@ fn anchor_key(base: &Path, anchor: &AatAnchorConfig) -> Result<VerifyingKey, Str
 
 /// A JWK set as a SPIFFE bundle or a JWKS endpoint serves it.
 #[derive(Deserialize)]
-struct JwkSet {
+pub(crate) struct JwkSet {
     keys: Vec<SetKey>,
 }
 
@@ -1586,8 +1745,7 @@ impl JwkSet {
     /// the one algorithm its type allows: `ES256` for P-256, `EdDSA` for
     /// Ed25519. Any other key, a missing or repeated `kid`, or an empty set
     /// fails, so a bundle is never trusted only in part.
-    fn verifying_keys(self, path: &Path) -> Result<Vec<(String, VerifyingKey)>, String> {
-        let err = |m: &str| format!("{}: {m}", path.display());
+    pub(crate) fn verifying_keys(self) -> Result<Vec<(String, VerifyingKey)>, String> {
         let mut seen = BTreeSet::new();
         let mut out = Vec::new();
         for key in self.keys {
@@ -1598,25 +1756,25 @@ impl JwkSet {
             {
                 continue;
             }
-            let kid = key.kid.ok_or_else(|| err("a key has no kid"))?;
+            let kid = key.kid.ok_or_else(|| "a key has no kid".to_owned())?;
             if !seen.insert(kid.clone()) {
-                return Err(err(&format!("kid {kid} appears twice")));
+                return Err(format!("kid {kid} appears twice"));
             }
             let mut jwk = key.jwk;
             if jwk.alg.is_none() {
                 jwk.alg = match (jwk.kty.as_str(), jwk.crv.as_str()) {
                     ("EC", "P-256") => Some("ES256".into()),
                     ("OKP", "Ed25519") => Some("EdDSA".into()),
-                    _ => return Err(err(&format!("key {kid}: unsupported key type"))),
+                    _ => return Err(format!("key {kid}: unsupported key type")),
                 };
             }
             let verifying = jwk
                 .to_verifying_key()
-                .map_err(|e| err(&format!("key {kid}: {e}")))?;
+                .map_err(|e| format!("key {kid}: {e}"))?;
             out.push((kid, verifying));
         }
         if out.is_empty() {
-            return Err(err("no signing keys"));
+            return Err("no signing keys".to_owned());
         }
         Ok(out)
     }
@@ -1694,6 +1852,29 @@ fn txn_signing_key(path: &Path) -> Result<(TxnSigningKey, serde_json::Value), St
 fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Exactly one of a key file and a key URL; the URL `https`, or `http` to a
+/// loopback address, without userinfo (SPIFFE Federation §5.2.1.1).
+fn check_key_source(
+    entry: &str,
+    [file_key, url_key]: [&str; 2],
+    file: Option<&PathBuf>,
+    url: Option<&str>,
+) -> Result<(), String> {
+    match (file, url) {
+        (Some(_), None) => Ok(()),
+        (None, Some(url)) => {
+            let what = format!("{entry} {url_key}");
+            if !is_https_or_loopback(url) {
+                return Err(format!("{what} needs https (or a loopback http address)"));
+            }
+            check_no_userinfo(&what, url)
+        }
+        _ => Err(format!(
+            "{entry} needs exactly one of {file_key} and {url_key}"
+        )),
+    }
 }
 
 /// Refuses a URL with userinfo (`user:password@`): it would be logged, and
@@ -1983,6 +2164,57 @@ jwks_file = "j"
     }
 
     #[test]
+    fn keys_come_from_one_file_or_one_url() {
+        let oauth = |source: &str| {
+            parse_tables(&format!(
+                "[[oauth_issuers]]\nissuer = \"https://idp\"\naudience = \"a\"\n{source}"
+            ))
+        };
+        assert!(oauth("jwks_file = \"j\"\n").is_ok());
+        assert!(oauth("jwks_uri = \"https://idp/jwks\"\n").is_ok());
+        assert!(oauth("jwks_uri = \"http://127.0.0.1:8080/jwks\"\n").is_ok());
+        assert!(oauth("").is_err(), "neither");
+        assert!(oauth("jwks_file = \"j\"\njwks_uri = \"https://idp/jwks\"\n").is_err());
+        assert!(
+            oauth("jwks_uri = \"http://idp/jwks\"\n").is_err(),
+            "plain http"
+        );
+        assert!(oauth("jwks_uri = \"https://u:p@idp/jwks\"\n").is_err());
+        assert!(oauth("jwks_uri = \"file:///etc/jwks\"\n").is_err());
+
+        let bundle = |source: &str| {
+            parse_tables(&format!(
+                "[jwt_svid]\naudiences = [\"a\"]\n[[jwt_svid.trust_bundles]]\ntrust_domain = \"td.example\"\n{source}"
+            ))
+        };
+        assert!(bundle("bundle_file = \"b.json\"\n").is_ok());
+        assert!(bundle("bundle_endpoint = \"https://td.example/bundle\"\n").is_ok());
+        assert!(bundle("").is_err(), "neither");
+        assert!(
+            bundle("bundle_file = \"b.json\"\nbundle_endpoint = \"https://td.example/b\"\n")
+                .is_err()
+        );
+        assert!(bundle("bundle_endpoint = \"http://td.example/bundle\"\n").is_err());
+    }
+
+    #[test]
+    fn key_fetch_settings_are_checked() {
+        let fetch = |body: &str| parse_tables(&format!("[key_fetch]\n{body}"));
+        assert!(fetch("").is_ok());
+        assert!(fetch("refresh = 10\ntimeout_ms = 60000\n").is_ok());
+        assert!(fetch("refresh = 9\n").is_err());
+        assert!(fetch("refresh = 86401\n").is_err());
+        assert!(fetch("timeout_ms = 0\n").is_err());
+        assert!(fetch("ca_file = \"ca.pem\"\n").is_ok());
+        assert!(fetch("client_cert_file = \"c.pem\"\n").is_err(), "no key");
+        assert!(fetch("client_cert_file = \"c.pem\"\nclient_key_file = \"k.pem\"\n").is_ok());
+        assert!(fetch("unknown = 1\n").is_err());
+        let config: Config = toml::from_str(BASE).unwrap();
+        assert_eq!(config.key_fetch.refresh, 300);
+        assert_eq!(config.key_fetch.timeout_ms, 5000);
+    }
+
+    #[test]
     fn a_wit_issuer_takes_keys_or_a_jwks_file() {
         let issuer =
             |body: &str| format!("{BASE}[[wit_issuers]]\ntrust_domain = \"td.example\"\n{body}");
@@ -1998,7 +2230,6 @@ jwks_file = "j"
     #[test]
     fn a_jwks_file_is_trusted_whole_or_not_at_all() {
         use super::JwkSet;
-        use std::path::Path;
         let ec = serde_json::json!({"kty": "EC", "crv": "P-256",
             "x": "f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU",
             "y": "x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0"});
@@ -2011,7 +2242,7 @@ jwks_file = "j"
         };
         let keys = |keys: Vec<serde_json::Value>| -> Result<usize, String> {
             let set: JwkSet = serde_json::from_value(serde_json::json!({ "keys": keys })).unwrap();
-            set.verifying_keys(Path::new("b.json")).map(|k| k.len())
+            set.verifying_keys().map(|k| k.len())
         };
         // SPIRE's WIT bundle: kid, no alg, no use.
         assert_eq!(keys(vec![with(serde_json::json!({"kid": "a"}))]), Ok(1));

@@ -356,3 +356,54 @@ fn an_access_token_exposes_its_session_and_email() {
     assert_eq!(user.session_id, None);
     assert_eq!(user.email, None);
 }
+
+/// Keys set on a clone of an issuer are the keys the authenticator uses.
+#[test]
+fn issuer_clones_replace_the_keys() {
+    let empty = jsonwebtoken::jwk::JwkSet { keys: Vec::new() };
+    let oauth = OAuthIssuer::new(OAUTH_ISSUER, AUDIENCE, empty);
+    let workloads = WitIssuer::new(TRUST_DOMAIN);
+    let auth = Authenticator::new()
+        .with_wit_issuer(workloads.clone())
+        .with_oauth_issuer(oauth.clone());
+    let at = access_token("alice", "client-1", "s", AUDIENCE, NOW + 300);
+    let bearer = [("authorization", format!("Bearer {at}"))];
+    let bearer: Vec<(&str, &str)> = bearer.iter().map(|(n, v)| (*n, v.as_str())).collect();
+    assert_eq!(run(&auth, &bearer).unwrap_err(), "token.invalid");
+    oauth.set_keys(serde_json::from_value(oauth_jwks()).unwrap());
+    assert_eq!(run(&auth, &bearer).unwrap().caller, "client-1");
+
+    let pop = pop_key(1);
+    let w = wit("agent-a", &pop);
+    let p = wpt(&w, &pop, AUDIENCE, "j1", None, None);
+    let p = format!("WPT {p}");
+    let headers = [
+        ("workload-identity-token", w.as_str()),
+        ("authorization", &p),
+    ];
+    assert_eq!(run(&auth, &headers).unwrap_err(), "wit.invalid");
+    workloads.set_keys([("wit-1".to_owned(), wit_issuer_verifying_key())]);
+    assert_eq!(
+        run(&auth, &headers).unwrap().caller,
+        "spiffe://td.example/agent-a"
+    );
+}
+
+/// `with_key` gives the result its own keys, so a key added to a clone is
+/// not trusted by an authenticator that holds another clone.
+#[test]
+fn with_key_on_a_clone_does_not_widen_trust() {
+    let held = WitIssuer::new(TRUST_DOMAIN);
+    let auth = Authenticator::new().with_wit_issuer(held.clone());
+    let _ = held.clone().with_key("wit-1", wit_issuer_verifying_key());
+    let pop = pop_key(1);
+    let w = wit("agent-a", &pop);
+    let p = format!("WPT {}", wpt(&w, &pop, AUDIENCE, "j1", None, None));
+    let headers = [
+        ("workload-identity-token", w.as_str()),
+        ("authorization", &p),
+    ];
+    assert_eq!(run(&auth, &headers).unwrap_err(), "wit.invalid");
+    held.set_keys([("wit-1".to_owned(), wit_issuer_verifying_key())]);
+    assert!(run(&auth, &headers).is_ok());
+}

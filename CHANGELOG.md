@@ -4,11 +4,17 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+
+- Issuer keys are kept current without a restart (#70). `[[oauth_issuers]]` takes `jwks_uri` in place of `jwks_file`, fetched every `[key_fetch] refresh` seconds (default 300). `[[jwt_svid.trust_bundles]]` takes `bundle_endpoint` in place of `bundle_file`, a SPIFFE bundle endpoint (`https_web`) fetched every `spiffe_refresh_hint` seconds. Key files, `[[wit_issuers]] jwks_file` included, are read again every 30 seconds. A file or response that does not read keeps the keys held. `[key_fetch]` sets the interval, the timeout, a CA file and a client certificate for the fetches. See `docs/bindings.md`, Key refresh.
+- `visado-credentials`: `JwtBundle::set_keys`, `JwtBundle::set_spiffe_bundle`, `OAuthIssuer::set_keys` and `WitIssuer::set_keys` replace an issuer's keys. Clones share them, so a clone kept outside the `Authenticator` can refresh it. `JwtBundle::trust_domain`, `OAuthIssuer::issuer` and `WitIssuer::trust_domain` are public.
+
 ### Changed
 
 - `visado-chain-asor` follows draft-asor-wimse-agent-delegation-chain-04. Step 8 also checks the `max_subtree` of every earlier token in the chain against the total of that token's subtree, asked of `RunningTotals` by that token's `jti`, and denies if one is not held or is over its bound. A source whose leaf `max_subtree` is an allocation set by a single-writer allocator returns `true` from the new `RunningTotals::allocated`, and step 8 then checks only the leaf. The gate holds no totals, so it is unchanged: a leaf with a cumulative constraint still denies every call.
 - The asor vectors are the -04 set from attenu-guard 0.23.0: 39, three of them new at the `exp` bound of step 5. All pass.
 - Token Status List pinned at -22, which changes only the CBOR form.
+- An `[[oauth_issuers]]` JWKS with no key stops startup; before, it was accepted and trusted nothing.
 
 ## [0.6.0] - 2026-12-11
 

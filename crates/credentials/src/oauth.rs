@@ -3,13 +3,18 @@ use jsonwebtoken::{Algorithm, DecodingKey, Validation, decode, decode_header};
 use serde::Deserialize;
 
 use crate::error::AuthError;
+use crate::keys::Shared;
 
 /// A trusted OAuth authorization server.
+///
+/// Clones share the keys: keys set on one with [`OAuthIssuer::set_keys`] are
+/// used by all of them, so a clone kept outside the
+/// [`crate::Authenticator`] can refresh the issuer's JWK set.
 #[derive(Debug, Clone)]
 pub struct OAuthIssuer {
     issuer: String,
     audience: String,
-    jwks: JwkSet,
+    jwks: Shared<JwkSet>,
     prefix: Option<String>,
 }
 
@@ -21,9 +26,17 @@ impl OAuthIssuer {
         Self {
             issuer: issuer.into(),
             audience: audience.into(),
-            jwks,
+            jwks: Shared::new(jwks),
             prefix: None,
         }
+    }
+
+    /// Replaces the signing keys, for this issuer and every clone of it.
+    /// Nothing is checked here: the caller decides whether `jwks` may be
+    /// trusted, such as that it is not empty and holds no key that also
+    /// signs delegation tokens (the server checks both).
+    pub fn set_keys(&self, jwks: JwkSet) {
+        self.jwks.set(jwks);
     }
 
     /// Prefixes `sub` and `client_id` from this issuer, so they cannot collide
@@ -34,7 +47,9 @@ impl OAuthIssuer {
         self
     }
 
-    pub(crate) fn issuer(&self) -> &str {
+    /// The `iss` this issuer is trusted for.
+    #[must_use]
+    pub fn issuer(&self) -> &str {
         &self.issuer
     }
 
@@ -206,7 +221,8 @@ pub(crate) fn verify_bound(
     // verifies. Without a `kid`, the set must hold exactly one key in total,
     // so adding a key (a rotation) never changes which key a kid-less token
     // is checked against.
-    let keys = &issuer.jwks.keys;
+    let jwks = issuer.jwks.get();
+    let keys = &jwks.keys;
     let jwk = match &header.kid {
         Some(kid) => keys
             .iter()

@@ -30,6 +30,7 @@
 
 mod error;
 mod httpsig;
+mod keys;
 mod mtls;
 mod oauth;
 mod request;
