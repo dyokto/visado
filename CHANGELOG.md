@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-18
+
+Issuer keys no longer need a restart to change: key files are read again every 30 seconds, and visado can fetch an OAuth `jwks_uri` and a SPIFFE bundle endpoint itself. `visado-chain-asor` follows asor -04 step 8.
+
 ### Added
 
 - Issuer keys are kept current without a restart (#70). `[[oauth_issuers]]` takes `jwks_uri` in place of `jwks_file`, fetched every `[key_fetch] refresh` seconds (default 300). `[[jwt_svid.trust_bundles]]` takes `bundle_endpoint` in place of `bundle_file`, a SPIFFE bundle endpoint (`https_web`) fetched every `spiffe_refresh_hint` seconds. Key files, `[[wit_issuers]] jwks_file` included, are read again every 30 seconds. A file or response that does not read keeps the keys held. `[key_fetch]` sets the interval, the timeout, a CA file and a client certificate for the fetches. See `docs/bindings.md`, Key refresh.
@@ -217,7 +221,8 @@ First release. Pre-alpha: delegation-chain verification is not implemented yet.
 - OAuth issuers can carry a `subject_prefix`; with more than one issuer, every issuer needs one.
 - Sender-constrained access tokens (`cnf`) are rejected until DPoP and mTLS binding exist. `scp` is read when `scope` is absent, and `nbf` is checked.
 
-[Unreleased]: https://github.com/dyokto/visado/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/dyokto/visado/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/dyokto/visado/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/dyokto/visado/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/dyokto/visado/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/dyokto/visado/compare/v0.4.0...v0.5.0
