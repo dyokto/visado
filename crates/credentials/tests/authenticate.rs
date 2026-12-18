@@ -388,3 +388,22 @@ fn issuer_clones_replace_the_keys() {
         "spiffe://td.example/agent-a"
     );
 }
+
+/// `with_key` gives the result its own keys, so a key added to a clone is
+/// not trusted by an authenticator that holds another clone.
+#[test]
+fn with_key_on_a_clone_does_not_widen_trust() {
+    let held = WitIssuer::new(TRUST_DOMAIN);
+    let auth = Authenticator::new().with_wit_issuer(held.clone());
+    let _ = held.clone().with_key("wit-1", wit_issuer_verifying_key());
+    let pop = pop_key(1);
+    let w = wit("agent-a", &pop);
+    let p = format!("WPT {}", wpt(&w, &pop, AUDIENCE, "j1", None, None));
+    let headers = [
+        ("workload-identity-token", w.as_str()),
+        ("authorization", &p),
+    ];
+    assert_eq!(run(&auth, &headers).unwrap_err(), "wit.invalid");
+    held.set_keys([("wit-1".to_owned(), wit_issuer_verifying_key())]);
+    assert!(run(&auth, &headers).is_ok());
+}

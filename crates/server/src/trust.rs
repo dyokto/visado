@@ -122,8 +122,10 @@ impl Keys {
             Self::Wit { issuer, fixed } => {
                 let set: crate::config::JwkSet =
                     serde_json::from_slice(document).map_err(|e| e.to_string())?;
-                let mut keys = set.verifying_keys()?;
-                keys.extend(fixed.iter().cloned());
+                // The file's keys go in last, so on a repeated kid the file
+                // wins, as it did before keys were refreshed.
+                let mut keys = fixed.clone();
+                keys.extend(set.verifying_keys()?);
                 issuer.set_keys(keys);
                 Ok(None)
             }

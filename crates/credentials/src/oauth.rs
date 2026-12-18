@@ -32,6 +32,9 @@ impl OAuthIssuer {
     }
 
     /// Replaces the signing keys, for this issuer and every clone of it.
+    /// Nothing is checked here: the caller decides whether `jwks` may be
+    /// trusted, such as that it is not empty and holds no key that also
+    /// signs delegation tokens (the server checks both).
     pub fn set_keys(&self, jwks: JwkSet) {
         self.jwks.set(jwks);
     }

@@ -39,12 +39,13 @@ impl WitIssuer {
         self
     }
 
-    /// Adds a signing key selected by `kid`.
+    /// Adds a signing key selected by `kid`. The result has its own keys:
+    /// clones made before this call do not get the key.
     #[must_use]
-    pub fn with_key(self, kid: impl Into<String>, key: VerifyingKey) -> Self {
+    pub fn with_key(mut self, kid: impl Into<String>, key: VerifyingKey) -> Self {
         let mut keys = (*self.keys.get()).clone();
         keys.insert(kid.into(), key);
-        self.keys.set(keys);
+        self.keys = Shared::new(keys);
         self
     }
 
