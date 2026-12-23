@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-24
+
+The Linux release binaries start on Debian 12 again. The crates are unchanged.
+
 ### Fixed
 
 - The Linux release binaries run on glibc 2.36 (Debian 12) again. v0.6.0 and v0.6.1 needed glibc 2.38, because aws-lc was compiled on an Ubuntu 24.04 runner (#104). The container image was not affected.
@@ -225,7 +229,8 @@ First release. Pre-alpha: delegation-chain verification is not implemented yet.
 - OAuth issuers can carry a `subject_prefix`; with more than one issuer, every issuer needs one.
 - Sender-constrained access tokens (`cnf`) are rejected until DPoP and mTLS binding exist. `scp` is read when `scope` is absent, and `nbf` is checked.
 
-[Unreleased]: https://github.com/dyokto/visado/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/dyokto/visado/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/dyokto/visado/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/dyokto/visado/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/dyokto/visado/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/dyokto/visado/compare/v0.5.0...v0.5.1
