@@ -56,14 +56,20 @@ jobs:
     name: build ${{ matrix.target }}
     needs: guard
     runs-on: ${{ matrix.runner }}
+    # Linux builds run on Debian 12, so the binaries need glibc 2.36 at most.
+    # aws-lc's C code built on the ubuntu-24.04 runner itself needs 2.38. An
+    # empty value (macOS) means no container.
+    container: ${{ matrix.container }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - target: x86_64-unknown-linux-gnu
             runner: ubuntu-24.04
+            container: rust:1.100-bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d
           - target: aarch64-unknown-linux-gnu
             runner: ubuntu-24.04-arm
+            container: rust:1.100-bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d
           - target: x86_64-apple-darwin
             runner: macos-15-intel
           - target: aarch64-apple-darwin
@@ -81,7 +87,20 @@ jobs:
           key: ${{ matrix.target }}
       - name: build
         run: cargo build --release --locked -p visado --target ${{ matrix.target }}
+      - name: the Linux binary runs on Debian 12 (glibc 2.36)
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          bin="target/$TARGET/release/visado"
+          "$bin" --version
+          max=$(objdump -T "$bin" | grep -oE 'GLIBC_2\.[0-9]+' | sort -Vu | tail -n 1)
+          echo "needs $max"
+          [ "$(printf '%s\n' "$max" GLIBC_2.36 | sort -V | tail -n 1)" = GLIBC_2.36 ]
       - name: package
+        shell: bash
         env:
           TAG: ${{ needs.guard.outputs.tag }}
           TARGET: ${{ matrix.target }}
@@ -97,7 +116,8 @@ jobs:
           # record the one this build used.
           {
             echo "tag: $TAG"
-            echo "commit: $(git rev-parse HEAD)"
+            # In a container the checkout belongs to another user.
+            echo "commit: $(git -c safe.directory='*' rev-parse HEAD)"
             echo "target: $TARGET"
             rustc -Vv
             cargo -V
