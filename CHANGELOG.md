@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed
+
+- The Linux release binaries run on glibc 2.36 (Debian 12) again. v0.6.0 and v0.6.1 needed glibc 2.38, because aws-lc was compiled on an Ubuntu 24.04 runner (#104). The container image was not affected.
+
 ## [0.6.1] - 2026-12-18
 
 Issuer keys no longer need a restart to change: key files are read again every 30 seconds, and visado can fetch an OAuth `jwks_uri` and a SPIFFE bundle endpoint itself. `visado-chain-asor` follows asor -04 step 8.
