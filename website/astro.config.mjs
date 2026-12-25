@@ -27,7 +27,14 @@ export default defineConfig({
       head: [
         // Page views, counted without cookies. Every site shares one GoatCounter account, so the host goes into the path.
         { tag: 'script', content: 'window.goatcounter = { path: (p) => location.host + p };' },
-        { tag: 'script', attrs: { async: true, 'data-goatcounter': 'https://kanywst.goatcounter.com/count', src: 'https://gc.zgo.at/count.js' } },
+        { tag: 'script', attrs: {
+          async: true,
+          'data-goatcounter': 'https://kanywst.goatcounter.com/count',
+          // A fixed version with its published hash: the browser refuses the script if it ever changes.
+          src: 'https://gc.zgo.at/count.v5.js',
+          integrity: 'sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ',
+          crossorigin: 'anonymous',
+        } },
       ],
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/dyokto/visado' }],
       customCss: [
