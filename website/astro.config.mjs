@@ -24,6 +24,11 @@ export default defineConfig({
         replacesTitle: false,
       },
       favicon: '/favicon.png',
+      head: [
+        // Page views, counted without cookies. Every site shares one GoatCounter account, so the host goes into the path.
+        { tag: 'script', content: 'window.goatcounter = { path: (p) => location.host + p };' },
+        { tag: 'script', attrs: { async: true, 'data-goatcounter': 'https://kanywst.goatcounter.com/count', src: 'https://gc.zgo.at/count.js' } },
+      ],
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/dyokto/visado' }],
       customCss: [
         '@fontsource-variable/instrument-sans/index.css',
