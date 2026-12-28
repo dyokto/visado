@@ -316,6 +316,8 @@ call 400 "encoded slash in the path (rejected by Envoy)" /tickets/..%2Fadmin/rol
 call 400/request.unnormalized_path "encoded dots and a path parameter" "/tickets/%2e%2e;/admin/roles" none
 # Envoy 1.40 resolves `..;` itself. visado decides on the path the upstream gets.
 call 403/pdp.deny "path parameter after a dot segment" "/tickets/..;/admin/roles" headers agent-a /admin/roles --user bob tickets.read
+call 200 "path parameter after a dot segment, admin user" "/tickets/..;/admin/roles" headers agent-a /admin/roles --user carol "roles.write tickets.read"
+expect "path parameter after a dot segment: upstream path" "$(jq -r .path "$tmp")" /admin/roles
 call 200 "agent-a reads tickets for bob" /tickets headers agent-a /tickets --user bob tickets.read
 txn=$(jq -r '.headers["txn-token"]' "$tmp")
 [ "$txn" != "null" ] && echo "      upstream received Txn-Token, not the user token: $(jq -r '.headers | has("x-user-token") | not' "$tmp")"

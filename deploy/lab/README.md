@@ -87,7 +87,8 @@ Casdoor v4.26.0 is bob's identity provider. It issues ID-JAGs (draft-ietf-oauth-
 | No credentials | 401 `credential.missing` |
 | Encoded `/` in the path | 400 from Envoy (`path_with_escaped_slashes_action: REJECT_REQUEST`) |
 | `%2e%2e;` in the path, which Tomcat and Jetty read as `..` | 400 `request.unnormalized_path` from visado |
-| `/tickets/..;/admin/roles`, which Envoy 1.40 resolves to `/admin/roles`, with a user token without `roles.write` | 403 `pdp.deny`: visado and the upstream get the resolved path |
+| `/tickets/..;/admin/roles`, which Envoy 1.40 resolves to `/admin/roles`, with a user token without `roles.write` | 403 `pdp.deny` |
+| The same path with a user token that has `roles.write` | 200; the upstream gets `/admin/roles` |
 | agent-a reads tickets for bob (`tickets.read`) | 200; the upstream sees `Txn-Token` and no user token |
 | agent-b forwards bob's transaction to the admin API | 403 `pdp.deny`: the token still carries `tickets.read` |
 | agent-b forwards bob's transaction to tickets | 200 with the same `Txn-Token` |
@@ -140,7 +141,7 @@ agentgateway's `extAuthz` policy (`agentgateway.yaml`) calls visado over gRPC wi
 | --- | --- |
 | No credentials | 401 `credential.missing` |
 | Encoded `/` in the path | 400 `request.unnormalized_path` from visado |
-| `..;` in the path | 400 `request.unnormalized_path` from visado |
+| `..;` in the path, which agentgateway passes on unchanged | 400 `request.unnormalized_path` from visado |
 | agent-a reads tickets for bob | 200; the upstream sees `Txn-Token` and no user token |
 | A user token without `roles.write` on the admin API | 403 `pdp.deny` |
 | AAT: agent-b reads `/data/report.pdf`, which agent-a delegated to it | 200 |
