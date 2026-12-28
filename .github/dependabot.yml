@@ -80,16 +80,17 @@ updates:
     commit-message:
       prefix: "deps(docker)"
 
+  # The lab and the example run the same images, so they move together.
   - package-ecosystem: docker-compose
-    directory: /deploy/lab
+    directories:
+      - /deploy/lab
+      - /examples/agentgateway
     schedule:
       interval: weekly
     commit-message:
-      prefix: "deps(lab)"
-
-  - package-ecosystem: docker-compose
-    directory: /examples/agentgateway
-    schedule:
-      interval: weekly
-    commit-message:
-      prefix: "deps(examples)"
+      prefix: "deps(compose)"
+    groups:
+      compose-minor-and-patch:
+        update-types:
+          - minor
+          - patch
