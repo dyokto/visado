@@ -36,9 +36,10 @@ updates:
     commit-message:
       prefix: "deps(website)"
     groups:
-      website-all:
-        patterns:
-          - "*"
+      website-minor-and-patch:
+        update-types:
+          - minor
+          - patch
 
   - package-ecosystem: docker
     directories:
