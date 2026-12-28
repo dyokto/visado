@@ -13,7 +13,7 @@ services:
       cerbos: { condition: service_healthy }
 
   cerbos:
-    image: ghcr.io/cerbos/cerbos:0.57.0
+    image: ghcr.io/cerbos/cerbos:0.58.0
     command:
       - server
       - --set=storage.driver=disk
