@@ -186,7 +186,7 @@ services:
   # for ID-JAGs. The issuer is fixed by origin; published on the host's
   # loopback address for demo.sh.
   casdoor:
-    image: casbin/casdoor:v4.26.0
+    image: casbin/casdoor:v4.38.0
     environment:
       driverName: sqlite
       dataSourceName: file:/tmp/casdoor.db?cache=shared
