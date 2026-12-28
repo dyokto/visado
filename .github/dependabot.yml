@@ -48,3 +48,48 @@ updates:
       interval: weekly
     commit-message:
       prefix: "deps(docker)"
+
+  - package-ecosystem: cargo
+    directory: /fuzz
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "deps(fuzz)"
+    groups:
+      fuzz-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: cargo
+    directory: /demo/agent-b
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "deps(demo)"
+    groups:
+      demo-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: docker
+    directory: /deploy/lab/demo
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "deps(docker)"
+
+  - package-ecosystem: docker-compose
+    directory: /deploy/lab
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "deps(lab)"
+
+  - package-ecosystem: docker-compose
+    directory: /examples/agentgateway
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "deps(examples)"
