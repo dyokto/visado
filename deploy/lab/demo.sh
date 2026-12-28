@@ -437,7 +437,7 @@ kc_curl() { curl -s --max-time 30 --connect-to "keycloak.td.example:8180:$kc_at"
 # The first form action in a Keycloak page, made absolute.
 form_action() { grep -o 'action="[^"]*"' | head -1 | sed "s/^action=\"//; s/\"\$//; s/&amp;/\\&/g; s|^/|$KC/|"; }
 kc_login() {
-  local jar verifier challenge page action hidden location
+  local jar verifier challenge page action session location
   jar=$(mktemp)
   verifier=$(openssl rand -hex 32)
   challenge=$(printf %s "$verifier" | openssl dgst -sha256 -binary | base64 | tr '+/' '-_' | tr -d '=')
@@ -448,8 +448,9 @@ kc_login() {
   page=$(kc_curl -L -c "$jar" -b "$jar" -d username=bob -d password=bob-lab-password "$action")
   action=$(form_action <<<"$page")
   # The consent form carries a session code that Keycloak checks.
-  hidden=$(sed -n 's/.*<input type="hidden" name="\([^"]*\)" value="\([^"]*\)".*/\1=\2/p' <<<"$page")
-  location=$(kc_curl -c "$jar" -b "$jar" -o /dev/null -w '%{redirect_url}' -d accept=Yes -d "$hidden" "$action")
+  session=$(sed -n 's/.*name="session_code" value="\([^"]*\)".*/\1/p' <<<"$page")
+  location=$(kc_curl -c "$jar" -b "$jar" -o /dev/null -w '%{redirect_url}' -d accept=Yes \
+    --data-urlencode "session_code=$session" "$action")
   rm -f "$jar"
   kc_curl -d grant_type=authorization_code -d client_id=lab-app -d redirect_uri=http://localhost/callback \
     -d code_verifier="$verifier" --data-urlencode "code=$(sed -n 's/.*[?&]code=\([^&]*\).*/\1/p' <<<"$location")" \
