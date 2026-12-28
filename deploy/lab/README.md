@@ -2,7 +2,7 @@
 
 Envoy and [agentgateway](https://agentgateway.dev/) call visado through ext_authz. visado asks [OPA with the AuthZEN plugin](https://github.com/dyokto/opa-authzen-plugin) (or [Cerbos](#a-second-pdp-cerbos)), and allowed requests reach an echo server that returns the headers it received. [SPIRE](https://spiffe.io/) v1.17.0 issues the workloads' WITs, X.509-SVIDs and JWT-SVIDs. [Keycloak](https://www.keycloak.org/) 26.8.4, the resource authorization server, issues OAuth access tokens, bearer and DPoP-bound, redeems ID-JAGs that [Casdoor](https://casdoor.org/) v4.26.0 issues for the user, and issues RFC 8693 delegated tokens whose `act` claim names agent-a.
 
-Envoy listens on two ports: `10000` (plain HTTP) and `10443` (mTLS). agentgateway v1.7.0 listens on `10001` (plain HTTP) in front of the same upstream, and in front of a real MCP server on `/mcp`.
+Envoy listens on two ports: `10000` (plain HTTP) and `10443` (mTLS). agentgateway v1.8.1 listens on `10001` (plain HTTP) in front of the same upstream, and in front of a real MCP server on `/mcp`.
 
 ## Running it
 
@@ -157,7 +157,7 @@ The AAT chains are bound to the keys SPIRE issued: agent-a's WIT key holds the r
 
 The signed requests need the body: the ext_authz filters set `with_request_body` with `pack_as_bytes: true`. The mTLS listener's filter sets `include_peer_certificate: true`. visado's gRPC port listens only on its address on `authz`, an internal network that only Envoy and agentgateway share, so `visado.toml` sets the top-level `grpc_reachable_only_by_proxy = true` and the proxies connect without TLS: no other container can send a check request with someone else's certificate or get a Transaction Token. visado logs a warning for it at startup. A deployment without such a network sets `[grpc_tls]` with a `client_ca_file` instead. `demo.sh` checks that another container cannot connect to the port.
 
-Envoy also normalizes `%2e%2e` and `//` before visado sees the path; visado rejects any that still arrive.
+Envoy also normalizes `%2e%2e`, `//` and, from 1.40 on, `..;` before visado sees the path. It turns `%2e%2e;` into `..;` and passes that on, so visado still rejects any that arrive.
 
 Each decision is also a `visado.authorize` span in Jaeger at <http://127.0.0.1:16686>.
 
@@ -169,7 +169,7 @@ The demo keys are public. Do not reuse them.
 
 ## MCP backend
 
-agentgateway routes `/mcp` to its MCP backend (`statefulMode: stateless`, `prefixMode: never`), which serves the tools of `mcp/server.py`: a small MCP server over Streamable HTTP, written against the Python standard library and run in the pinned `python:3.13.18-alpine` image, with `read_file` and `delete_file` on an in-memory file store. The route has the same `extAuthz` policy as the others, so visado sees each MCP message before agentgateway handles it. For a `tools/call`, the tool name and arguments are what the caller's AAT chain must permit ([bindings](../../docs/bindings.md#aat)); with an asor chain, the tool name is the action's scope.
+agentgateway routes `/mcp` to its MCP backend (`statefulMode: stateless`, `prefixMode: never`), which serves the tools of `mcp/server.py`: a small MCP server over Streamable HTTP, written against the Python standard library and run in the pinned `python:3.15.3-alpine` image, with `read_file` and `delete_file` on an in-memory file store. The route has the same `extAuthz` policy as the others, so visado sees each MCP message before agentgateway handles it. For a `tools/call`, the tool name and arguments are what the caller's AAT chain must permit ([bindings](../../docs/bindings.md#aat)); with an asor chain, the tool name is the action's scope.
 
 | Scenario | Expected |
 | --- | --- |

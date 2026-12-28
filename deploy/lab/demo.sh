@@ -313,6 +313,7 @@ fi
 
 call 401/credential.missing "no credentials" /tickets none
 call 400 "encoded slash in the path (rejected by Envoy)" /tickets/..%2Fadmin/roles none
+expect "encoded slash in the path: visado was not asked" "$(grep -c '"error"' "$tmp")" 0
 call 400/request.unnormalized_path "encoded dots and a path parameter" "/tickets/%2e%2e;/admin/roles" none
 # Envoy 1.40 resolves `..;` itself. visado decides on the path the upstream gets.
 call 403/pdp.deny "path parameter after a dot segment" "/tickets/..;/admin/roles" headers agent-a /admin/roles --user bob tickets.read
