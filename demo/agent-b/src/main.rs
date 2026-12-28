@@ -96,23 +96,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         ("aat-pop".to_owned(), pop),
         ("content-type".to_owned(), "application/json".to_owned()),
     ]);
-    let request = CheckRequest {
-        attributes: Some(AttributeContext {
-            request: Some(Request {
-                http: Some(HttpRequest {
-                    method: "POST".into(),
-                    host: AUTHORITY.into(),
-                    path: "/mcp".into(),
-                    scheme: "http".into(),
-                    headers,
-                    body,
-                    ..HttpRequest::default()
-                }),
-                ..Request::default()
-            }),
-            ..AttributeContext::default()
-        }),
-    };
+    let mut http = HttpRequest::default();
+    http.method = "POST".into();
+    http.host = AUTHORITY.into();
+    http.path = "/mcp".into();
+    http.scheme = "http".into();
+    http.headers = headers;
+    http.body = body;
+    let mut inner = Request::default();
+    inner.http = Some(http);
+    let mut attributes = AttributeContext::default();
+    attributes.request = Some(inner);
+    let mut request = CheckRequest::default();
+    request.attributes = Some(attributes);
 
     println!("chain: the AAT issuer grants agent-a  read_file /data/report.pdf");
     println!(
