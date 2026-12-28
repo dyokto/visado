@@ -63,7 +63,7 @@ services:
       keycloak-delegate: { condition: service_completed_successfully }
       casdoor-link: { condition: service_completed_successfully }
 
-  # SPIRE v1.16.0 with experimental WIT-SVIDs. The agent attests with a join
+  # SPIRE v1.17.0 with experimental WIT-SVIDs. The agent attests with a join
   # token; agent-a, agent-b and agent-z are Unix users in the agent container,
   # told apart by the unix workload attestor.
   spire-server:
