@@ -313,7 +313,11 @@ fi
 
 call 401/credential.missing "no credentials" /tickets none
 call 400 "encoded slash in the path (rejected by Envoy)" /tickets/..%2Fadmin/roles none
-call 400/request.unnormalized_path "path parameter after a dot segment" "/tickets/..;/admin/roles" none
+call 400/request.unnormalized_path "encoded dots and a path parameter" "/tickets/%2e%2e;/admin/roles" none
+# Envoy 1.40 resolves `..;` itself. visado decides on the path the upstream gets.
+call 403/pdp.deny "path parameter after a dot segment" "/tickets/..;/admin/roles" headers agent-a /admin/roles --user bob tickets.read
+call 200 "path parameter after a dot segment, admin user" "/tickets/..;/admin/roles" headers agent-a /admin/roles --user carol "roles.write tickets.read"
+expect "path parameter after a dot segment: upstream path" "$(jq -r .path "$tmp")" /admin/roles
 call 200 "agent-a reads tickets for bob" /tickets headers agent-a /tickets --user bob tickets.read
 txn=$(jq -r '.headers["txn-token"]' "$tmp")
 [ "$txn" != "null" ] && echo "      upstream received Txn-Token, not the user token: $(jq -r '.headers | has("x-user-token") | not' "$tmp")"
@@ -435,7 +439,7 @@ kc_curl() { curl -s --max-time 30 --connect-to "keycloak.td.example:8180:$kc_at"
 # The first form action in a Keycloak page, made absolute.
 form_action() { grep -o 'action="[^"]*"' | head -1 | sed "s/^action=\"//; s/\"\$//; s/&amp;/\\&/g; s|^/|$KC/|"; }
 kc_login() {
-  local jar verifier challenge action location
+  local jar verifier challenge page action session location
   jar=$(mktemp)
   verifier=$(openssl rand -hex 32)
   challenge=$(printf %s "$verifier" | openssl dgst -sha256 -binary | base64 | tr '+/' '-_' | tr -d '=')
@@ -443,8 +447,12 @@ kc_login() {
     -d client_id=lab-app -d response_type=code -d redirect_uri=http://localhost/callback \
     --data-urlencode "scope=openid delegation:client:agent-a" \
     -d code_challenge="$challenge" -d code_challenge_method=S256 | form_action)
-  action=$(kc_curl -L -c "$jar" -b "$jar" -d username=bob -d password=bob-lab-password "$action" | form_action)
-  location=$(kc_curl -c "$jar" -b "$jar" -o /dev/null -w '%{redirect_url}' -d accept=Yes "$action")
+  page=$(kc_curl -L -c "$jar" -b "$jar" -d username=bob -d password=bob-lab-password "$action")
+  action=$(form_action <<<"$page")
+  # The consent form carries a session code that Keycloak checks.
+  session=$(sed -n 's/.*name="session_code" value="\([^"]*\)".*/\1/p' <<<"$page")
+  location=$(kc_curl -c "$jar" -b "$jar" -o /dev/null -w '%{redirect_url}' -d accept=Yes \
+    --data-urlencode "session_code=$session" "$action")
   rm -f "$jar"
   kc_curl -d grant_type=authorization_code -d client_id=lab-app -d redirect_uri=http://localhost/callback \
     -d code_verifier="$verifier" --data-urlencode "code=$(sed -n 's/.*[?&]code=\([^&]*\).*/\1/p' <<<"$location")" \

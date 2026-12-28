@@ -4,7 +4,7 @@
 # WITs, X.509-SVIDs and JWT-SVIDs.
 services:
   envoy:
-    image: envoyproxy/envoy:v1.34.1
+    image: envoyproxy/envoy:v1.40.2
     command: ["envoy", "-c", "/etc/envoy/envoy.yaml", "--log-level", "warn"]
     volumes:
       - ./envoy.yaml:/etc/envoy/envoy.yaml:ro
@@ -63,7 +63,7 @@ services:
       keycloak-delegate: { condition: service_completed_successfully }
       casdoor-link: { condition: service_completed_successfully }
 
-  # SPIRE v1.16.0 with experimental WIT-SVIDs. The agent attests with a join
+  # SPIRE v1.17.0 with experimental WIT-SVIDs. The agent attests with a join
   # token; agent-a, agent-b and agent-z are Unix users in the agent container,
   # told apart by the unix workload attestor.
   spire-server:
@@ -139,7 +139,7 @@ services:
   # address for demo.sh; the issuer is fixed by KC_HOSTNAME, so clients must
   # call it as keycloak.td.example:8180.
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2
+    image: quay.io/keycloak/keycloak:26.8.4-2
     # identity-assertion-jwt (experimental) lets the JWT authorization grant
     # (RFC 7523) take an ID-JAG from Casdoor. token-exchange-delegation
     # (preview, with parameterized-scopes) issues RFC 8693 act claims.
@@ -221,7 +221,7 @@ services:
       - ./policy:/policy:ro
 
   jaeger:
-    image: jaegertracing/all-in-one:1.65.0
+    image: jaegertracing/all-in-one:1.76.0
     ports:
       - "16686:16686"
 
@@ -233,7 +233,7 @@ services:
   # A real MCP server behind agentgateway's MCP backend (agentgateway.yaml):
   # the standard library alone, so it needs no build.
   mcp:
-    image: python:3.13.18-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e
+    image: python:3.15.3-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b
     command: ["python", "-u", "/srv/server.py", "8000"]
     volumes:
       - ./mcp/server.py:/srv/server.py:ro

@@ -1,6 +1,6 @@
 # Lab
 
-Envoy and [agentgateway](https://agentgateway.dev/) call visado through ext_authz. visado asks [OPA with the AuthZEN plugin](https://github.com/dyokto/opa-authzen-plugin) (or [Cerbos](#a-second-pdp-cerbos)), and allowed requests reach an echo server that returns the headers it received. [SPIRE](https://spiffe.io/) v1.16.0 issues the workloads' WITs, X.509-SVIDs and JWT-SVIDs. [Keycloak](https://www.keycloak.org/) 26.8.2, the resource authorization server, issues OAuth access tokens, bearer and DPoP-bound, redeems ID-JAGs that [Casdoor](https://casdoor.org/) v4.26.0 issues for the user, and issues RFC 8693 delegated tokens whose `act` claim names agent-a.
+Envoy and [agentgateway](https://agentgateway.dev/) call visado through ext_authz. visado asks [OPA with the AuthZEN plugin](https://github.com/dyokto/opa-authzen-plugin) (or [Cerbos](#a-second-pdp-cerbos)), and allowed requests reach an echo server that returns the headers it received. [SPIRE](https://spiffe.io/) v1.17.0 issues the workloads' WITs, X.509-SVIDs and JWT-SVIDs. [Keycloak](https://www.keycloak.org/) 26.8.4, the resource authorization server, issues OAuth access tokens, bearer and DPoP-bound, redeems ID-JAGs that [Casdoor](https://casdoor.org/) v4.26.0 issues for the user, and issues RFC 8693 delegated tokens whose `act` claim names agent-a.
 
 Envoy listens on two ports: `10000` (plain HTTP) and `10443` (mTLS). agentgateway v1.7.0 listens on `10001` (plain HTTP) in front of the same upstream, and in front of a real MCP server on `/mcp`.
 
@@ -22,7 +22,7 @@ docker compose run --rm --no-deps demo
 
 ## A second PDP: Cerbos
 
-`compose.cerbos.yaml` swaps the PDP for [Cerbos](https://www.cerbos.dev/) 0.57.0, which serves AuthZEN 1.0 itself. `demo.sh` runs unchanged and expects the same results:
+`compose.cerbos.yaml` swaps the PDP for [Cerbos](https://www.cerbos.dev/) 0.58.0, which serves AuthZEN 1.0 itself. `demo.sh` runs unchanged and expects the same results:
 
 ```bash
 docker compose -f compose.yaml -f compose.cerbos.yaml up -d --build
@@ -41,7 +41,7 @@ CI runs `demo.sh` against OPA, then restarts visado against Cerbos and runs it a
 
 ## SPIRE
 
-SPIRE v1.16.0 issues WIT-SVIDs as an experimental feature, turned on with `experimental { enable_wit_svids = true }` in `spire/server.conf` and `spire/agent.conf`. The server sets the WIT `iss` to `https://spire.td.example` (`wit_issuer`).
+SPIRE v1.17.0 issues WIT-SVIDs as an experimental feature, turned on with `experimental { enable_wit_svids = true }` in `spire/server.conf` and `spire/agent.conf`. The server sets the WIT `iss` to `https://spire.td.example` (`wit_issuer`).
 
 - `spire-setup` registers `spiffe://td.example/agent-a`, `agent-b`, `agent-z` and `gateway`, and writes a join token for the agent. It also writes the X.509 CA (`x509-bundle.pem`) and the bundle in SPIFFE format (`spiffe-bundle.json`) for visado's `[mtls]` and `[jwt_svid]`. The SPIFFE format marks each key's `use`; the JWT bundle from the Workload API leaves `use` out, and visado takes only keys marked `jwt-svid`.
 - The agent attests with the join token. Each lab workload is a Unix user in the agent container (uid 1001, 1002, 1003), and the `unix` workload attestor tells them apart by uid.
@@ -55,7 +55,7 @@ User tokens, the first DPoP-bound access token and the AAT root are still signed
 
 ## Keycloak
 
-Keycloak 26.8.2 (`start-dev`) imports the `lab` realm from `keycloak/realm.json`. The confidential client `agent-a` gets access tokens with `client_credentials`: audience `http://tools.td.example` (an audience mapper), `tickets.read` by default and `roles.write` on request. `KC_HOSTNAME` fixes the issuer to `http://keycloak.td.example:8180/realms/lab`; the port is published on the host's loopback address, and `demo.sh` reaches it with `curl --resolve`. Keycloak is on the default network only, not on `authz`.
+Keycloak 26.8.4 (`start-dev`) imports the `lab` realm from `keycloak/realm.json`. The confidential client `agent-a` gets access tokens with `client_credentials`: audience `http://tools.td.example` (an audience mapper), `tickets.read` by default and `roles.write` on request. `KC_HOSTNAME` fixes the issuer to `http://keycloak.td.example:8180/realms/lab`; the port is published on the host's loopback address, and `demo.sh` reaches it with `curl --resolve`. Keycloak is on the default network only, not on `authz`.
 
 - `keycloak-jwks` runs before visado. It waits for the realm, fetches its JWKS and keeps the `sig` keys (Keycloak also lists an `RSA-OAEP` encryption key). `visado.toml` trusts them as a second `[[oauth_issuers]]` entry; with two issuers each has a `subject_prefix` (`idp:`, `keycloak:`). visado reads the file again every 30 seconds, so after Keycloak rotates its key, running `keycloak-jwks` again is enough. visado could fetch the JWKS itself with `jwks_uri`, but Keycloak is reached over plain `http` on a non-loopback address here, which visado refuses for a key URL.
 - A token request with a `DPoP` header gets a DPoP-bound token (`token_type` `DPoP`). `lab_methods token-proof` makes the proof for the token endpoint with a fixed ES256 key, and `lab_methods dpop-with` the proof for the request to Envoy with the same key. Keycloak writes `cnf` as `{"jkt": ..., "kc-jkt-type": "DPoP"}`; visado accepts that `kc-jkt-type` next to `jkt`.
@@ -86,7 +86,9 @@ Casdoor v4.26.0 is bob's identity provider. It issues ID-JAGs (draft-ietf-oauth-
 | --- | --- |
 | No credentials | 401 `credential.missing` |
 | Encoded `/` in the path | 400 from Envoy (`path_with_escaped_slashes_action: REJECT_REQUEST`) |
-| `..;` in the path, which Tomcat and Jetty read as `..` | 400 `request.unnormalized_path` from visado |
+| `%2e%2e;` in the path, which Tomcat and Jetty read as `..` | 400 `request.unnormalized_path` from visado |
+| `/tickets/..;/admin/roles`, which Envoy 1.40 resolves to `/admin/roles`, with a user token without `roles.write` | 403 `pdp.deny` |
+| The same path with a user token that has `roles.write` | 200; the upstream gets `/admin/roles` |
 | agent-a reads tickets for bob (`tickets.read`) | 200; the upstream sees `Txn-Token` and no user token |
 | agent-b forwards bob's transaction to the admin API | 403 `pdp.deny`: the token still carries `tickets.read` |
 | agent-b forwards bob's transaction to tickets | 200 with the same `Txn-Token` |
@@ -139,7 +141,7 @@ agentgateway's `extAuthz` policy (`agentgateway.yaml`) calls visado over gRPC wi
 | --- | --- |
 | No credentials | 401 `credential.missing` |
 | Encoded `/` in the path | 400 `request.unnormalized_path` from visado |
-| `..;` in the path | 400 `request.unnormalized_path` from visado |
+| `..;` in the path, which agentgateway passes on unchanged | 400 `request.unnormalized_path` from visado |
 | agent-a reads tickets for bob | 200; the upstream sees `Txn-Token` and no user token |
 | A user token without `roles.write` on the admin API | 403 `pdp.deny` |
 | AAT: agent-b reads `/data/report.pdf`, which agent-a delegated to it | 200 |
