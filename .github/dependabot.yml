@@ -89,6 +89,9 @@ updates:
       interval: weekly
     commit-message:
       prefix: "deps(compose)"
+    ignore:
+      # Issues ID-JAGs only with a commercial license from v4.27.0 on.
+      - dependency-name: "casbin/casdoor"
     groups:
       compose-minor-and-patch:
         update-types:
