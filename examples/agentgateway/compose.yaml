@@ -43,7 +43,7 @@ services:
       - ./policy:/policy:ro
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2
+    image: quay.io/keycloak/keycloak:26.8.4-2
     command: [start-dev, --import-realm]
     environment:
       # Tokens name this issuer whichever address they were requested on.
