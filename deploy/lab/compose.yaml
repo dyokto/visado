@@ -226,7 +226,7 @@ services:
       - "16686:16686"
 
   upstream:
-    image: mendhak/http-https-echo:37
+    image: mendhak/http-https-echo:44
     environment:
       HTTP_PORT: "8080"
 
