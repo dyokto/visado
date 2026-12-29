@@ -1,7 +1,7 @@
 # The lab's demo runner: demo.sh, the attack scripts and the testkit examples
 # that make their requests, so the scenarios need nothing on the host but
 # Docker. Built from the repository root (compose.yaml sets the context).
-FROM rust:1.100-slim-bookworm@sha256:7c7d4eb4d05b7781187a327809466cfddf29753f6defdc3d19a0e291951b7a37 AS build
+FROM rust:1.100-slim-bookworm@sha256:47145dcd375f5f2a29b245a79009b5a341c6001cf42e9bff5f5e5ab9f4abf16a AS build
 WORKDIR /src
 COPY . .
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
