@@ -1,6 +1,6 @@
 # Interop results
 
-Runs of visado against implementations written by other people, run on 2026-11-22. The harnesses, pins and raw results are in [interop/](../interop/); each directory's `run.sh` reproduces its rows. "Agree" counts cases where both sides give the verdict the pinned draft requires, except where noted.
+Runs of visado against implementations written by other people, run on 2026-11-22. The rows marked "lab" follow the versions that `deploy/lab` runs in CI. The harnesses, pins and raw results are in [interop/](../interop/); each directory's `run.sh` reproduces its rows. "Agree" counts cases where both sides give the verdict the pinned draft requires, except where noted.
 
 ## Matrix
 
@@ -21,8 +21,8 @@ Runs of visado against implementations written by other people, run on 2026-11-2
 | WIMSE HTTP signature | [cofide/wimse-s2s-httpsig-poc](https://github.com/cofide/wimse-s2s-httpsig-poc) | `7984a601` | Cofide -> visado | 8 | 8/8 against -08 (none of its requests is valid under -08: wimse-7) |
 | WIMSE HTTP signature | Cofide PoC server; yaronf/httpsign | `7984a601`; v0.3.1 | visado -> Cofide | 8; 24 | 7/8 (wimse-7); RFC 9421 and RFC 9530 checks 24/24 |
 | WIMSE WIT + WPT | WG example generator, draft examples | s2s-protocol `ae2acf10`; creds-03, wpt-02 | drafts -> visado | 7 | 6/7 (wimse-8) |
-| WIT-SVID | SPIRE | v1.16.0 | SPIRE -> visado | lab | `deploy/lab`: SPIRE-issued ES256 WIT-SVIDs with WPTs and HTTP signatures |
-| AuthZEN 1.0 | OPA with [opa-authzen-plugin](https://github.com/dyokto/opa-authzen-plugin), Cerbos | 0.12.1, 0.57.0 | visado -> PDP | lab | `deploy/lab`, both PDPs in CI. The OPA plugin has the same author as visado; Cerbos is independent |
+| WIT-SVID | SPIRE | v1.17.0 | SPIRE -> visado | lab | `deploy/lab`: SPIRE-issued ES256 WIT-SVIDs with WPTs and HTTP signatures |
+| AuthZEN 1.0 | OPA with [opa-authzen-plugin](https://github.com/dyokto/opa-authzen-plugin), Cerbos | 0.14.0, 0.58.0 | visado -> PDP | lab | `deploy/lab`, both PDPs in CI. The OPA plugin has the same author as visado; Cerbos is independent |
 
 visado changes from these runs: three, all in Transaction Tokens (txn-1: RS256 verification and RS256 minting with an RSA `[signing_key]`; txn-6: `aud` arrays). No AAT, asor or WIMSE bug was found in visado or wimsey.
 
