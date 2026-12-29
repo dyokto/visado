@@ -6,7 +6,7 @@ name: visado-agentgateway
 
 services:
   agentgateway:
-    image: cr.agentgateway.dev/agentgateway:v1.8.1
+    image: ghcr.io/agentgateway/agentgateway:v1.8.1
     command: ["-f", "/etc/agentgateway/config.yaml"]
     volumes:
       - ./agentgateway.yaml:/etc/agentgateway/config.yaml:ro
@@ -36,7 +36,7 @@ services:
       keycloak-jwks: { condition: service_completed_successfully }
 
   pdp:
-    image: ghcr.io/kanywst/opa-authzen-plugin:0.12.1
+    image: ghcr.io/dyokto/opa-authzen-plugin:0.14.0
     command: [run, --server, --addr=0.0.0.0:8181, --config-file=/config.yaml, /policy/]
     volumes:
       - ./pdp.yaml:/config.yaml:ro

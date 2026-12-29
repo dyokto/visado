@@ -22,7 +22,7 @@ services:
   # A second front proxy: agentgateway's extAuthz policy calls visado over
   # gRPC on the authz network, in front of the same upstream.
   agentgateway:
-    image: cr.agentgateway.dev/agentgateway:v1.7.0
+    image: ghcr.io/agentgateway/agentgateway:v1.8.1
     command: ["-f", "/etc/agentgateway/config.yaml"]
     volumes:
       - ./agentgateway.yaml:/etc/agentgateway/config.yaml:ro
@@ -209,7 +209,7 @@ services:
       casdoor: { condition: service_started }
 
   pdp:
-    image: ghcr.io/kanywst/opa-authzen-plugin:0.12.1
+    image: ghcr.io/dyokto/opa-authzen-plugin:0.14.0
     command:
       - run
       - --server

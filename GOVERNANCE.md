@@ -28,7 +28,7 @@ With one maintainer this is not yet met. Adding a second maintainer, from anothe
 
 ## Decisions
 
-- Routine changes are approved by maintainer review of a pull request.
+- Routine changes are approved by maintainer review of a pull request. Patch and minor dependency updates from Dependabot merge without one once CI passes ([docs/dependencies.md](docs/dependencies.md)).
 - Significant changes (a pinned draft revision, a new crate, a change to scope or governance) are proposed in an issue or pull request and decided by maintainer consensus.
 - The project wants maintainers from more than one organization.
 
