@@ -1694,9 +1694,9 @@ dependencies = [
 
 [[package]]
 name = "wimsey-wit"
-version = "0.10.1"
+version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b218c2e89f667fcb30133712b3e38539fc0713cad4cf92897b2d379967df356a"
+checksum = "e83352659e5e3593f3fb0711740f3c9fc28b567a82caa7010be99d4bbcfbb338"
 dependencies = [
  "base64 0.23.1",
  "ed25519-dalek",
