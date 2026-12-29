@@ -17,7 +17,7 @@ been published). Section numbers below are those revisions unless stated.
 | [ietf-wg-wimse/draft-ietf-wimse-s2s-protocol](https://github.com/ietf-wg-wimse/draft-ietf-wimse-s2s-protocol) `examples/main.go` | Go | `ae2acf10` | editors' copy | WIT and WPT example generator |
 | Draft examples | text | creds-03 Figures 2 and 4 to 6, wpt-02 Figures 2 and 5 | | fixed vectors, `vectors/draft-examples.json` |
 
-Existing result, not rebuilt here: `deploy/lab` runs SPIRE v1.16.0, which issues
+Existing result, not rebuilt here: `deploy/lab` runs SPIRE v1.17.0, which issues
 ES256 WIT-SVIDs that visado verifies with WPTs and HTTP signatures signed with
 the SPIRE-generated key (`deploy/lab/README.md`, "SPIRE" and "Scenarios").
 

@@ -1,4 +1,4 @@
-# SPIRE v1.16.0 binaries on Alpine, so the setup steps can use a shell.
+# SPIRE v1.17.0 binaries on Alpine, so the setup steps can use a shell.
 FROM ghcr.io/spiffe/spire-server:1.17.0@sha256:1bce841998c45ed3a826056f4d388aa3efa51bd199a5ccf783d337c75ffa2778 AS server
 FROM ghcr.io/spiffe/spire-agent:1.17.0@sha256:c4d41fa99d607d9dfc9c176fc461bbdf4afc980252a15958bb666ba477ac5221 AS agent
 

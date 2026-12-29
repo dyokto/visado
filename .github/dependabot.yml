@@ -36,9 +36,10 @@ updates:
     commit-message:
       prefix: "deps(website)"
     groups:
-      website-all:
-        patterns:
-          - "*"
+      website-minor-and-patch:
+        update-types:
+          - minor
+          - patch
 
   - package-ecosystem: docker
     directories:
@@ -80,16 +81,20 @@ updates:
     commit-message:
       prefix: "deps(docker)"
 
+  # The lab and the example run the same images, so they move together.
   - package-ecosystem: docker-compose
-    directory: /deploy/lab
+    directories:
+      - /deploy/lab
+      - /examples/agentgateway
     schedule:
       interval: weekly
     commit-message:
-      prefix: "deps(lab)"
-
-  - package-ecosystem: docker-compose
-    directory: /examples/agentgateway
-    schedule:
-      interval: weekly
-    commit-message:
-      prefix: "deps(examples)"
+      prefix: "deps(compose)"
+    ignore:
+      # Issues ID-JAGs only with a commercial license from v4.27.0 on.
+      - dependency-name: "casbin/casdoor"
+    groups:
+      compose-minor-and-patch:
+        update-types:
+          - minor
+          - patch

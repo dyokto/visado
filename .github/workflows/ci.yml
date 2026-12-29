@@ -116,9 +116,10 @@ jobs:
         with:
           persist-credentials: false
       # libFuzzer's instrumentation needs nightly; the workspace stays on stable.
+      # Pinned because asn1-rs 0.7.2 does not build with nightly-2026-12-29.
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # master
         with:
-          toolchain: nightly
+          toolchain: nightly-2026-12-28
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: fuzz
@@ -133,7 +134,7 @@ jobs:
           for target in txn_token_verify txn_token_request aat_verify aat_decode authzen_response credentials_authenticate \
             ssf_set ssf_poll_response ssf_metadata asor_verify asor_status_list; do
             echo "::group::$target"
-            cargo +nightly fuzz run "$target" -- -max_total_time=30 -print_final_stats=1
+            cargo +nightly-2026-12-28 fuzz run "$target" -- -max_total_time=30 -print_final_stats=1
             echo "::endgroup::"
           done
       - name: report any crash
