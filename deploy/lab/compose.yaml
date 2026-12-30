@@ -209,7 +209,7 @@ services:
       casdoor: { condition: service_started }
 
   pdp:
-    image: ghcr.io/dyokto/opa-authzen-plugin:0.14.0
+    image: ghcr.io/dyokto/opa-authzen-plugin:0.14.1
     command:
       - run
       - --server
