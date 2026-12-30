@@ -14,7 +14,7 @@ Each case gives a normalized chain (`chain`), the action it is asked to authoriz
 
 Each hop has `id`, `depth`, `max_depth` (or `null`), `actor` (`{key}`, `{name}` or `{issuer, subject}`), `principal`, `delegator` (`null` for the first hop), `signer`, `signer_binding` (`root_anchor` or `parent_cnf`), `link` (`root`, `nested` or `{par_hash}`), `authority` (`{type, json}`, the authority as the format's canonical JSON), `validity` (`{issued_at, expires_at}`), `audience` (a list, or `null` for none), `cnf` (the holder key thumbprint, or `null`), `status` (`null`, `unchecked` or `valid`) and `assurance` (`verified` or `declared`).
 
-The algebras are those of `attenuating_agent_token` (AAT §8 step 4p and step 6b), `agent_delegation` (asor-03 §4.3 rules 1 to 3 and step 8) and `rfc8693-act` (only the empty authority, and no action). Any other authority type is unknown and denied.
+The algebras are those of `attenuating_agent_token` (AAT §8 step 4p and step 6b), `agent_delegation` (asor-04 §4.3 rules 1 to 3 and step 8) and `rfc8693-act` (only the empty authority, and no action). Any other authority type is unknown and denied.
 
 An accepted case names the depth semantics that applied in `expect` (`aat-holder-cap`, `asor-strict` or `uncapped`) and has `hop: null`. A rejected one names the deny code in `expect` and the position of the hop that broke the invariant in `hop` (`null` when no single hop did). Invariants are checked in the engine's order, so a case breaks exactly one.
 

@@ -208,7 +208,7 @@ async fn a_widened_scope_is_denied() {
     assert_eq!(denial(&outcome), (403, "asor.not_narrower"));
 }
 
-/// asor-03 checks only the leaf's `aud`; the invariant engine also refuses
+/// asor-04 checks only the leaf's `aud`; the invariant engine also refuses
 /// a child whose audience is not within its parent's.
 #[tokio::test]
 async fn a_widened_audience_is_denied_by_the_invariant_engine() {

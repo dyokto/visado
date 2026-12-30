@@ -41,7 +41,7 @@ pub const MAX_HOPS: usize = 32;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum DepthSemantics {
-    /// asor-03 §6 step 3: only the first hop's bound limits the chain. Every
+    /// asor-04 §6 step 3: only the first hop's bound limits the chain. Every
     /// hop's depth is at most the first hop's `max_depth`, and no hop states
     /// a larger one.
     AsorStrict,

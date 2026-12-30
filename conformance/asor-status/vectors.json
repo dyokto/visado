@@ -475,7 +475,7 @@
   "format": "visado-asor-status-vectors/v1",
   "max_age": 300,
   "now": 1800000000,
-  "spec": "draft-asor-wimse-agent-delegation-chain-03 §6 step 7, with draft-ietf-oauth-status-list-21",
+  "spec": "draft-asor-wimse-agent-delegation-chain-04 §6 step 7, with draft-ietf-oauth-status-list-22",
   "status_list_anchor": {
     "issuer": "https://status.td.example",
     "jwk": {

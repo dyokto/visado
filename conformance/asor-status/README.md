@@ -1,6 +1,6 @@
 # asor status list vectors
 
-`vectors.json` tests step 7 of [draft-asor-wimse-agent-delegation-chain-03](https://datatracker.ietf.org/doc/draft-asor-wimse-agent-delegation-chain/03/) §6: each token's `status` reference is looked up in a Token Status List ([draft-ietf-oauth-status-list-21](https://datatracker.ietf.org/doc/draft-ietf-oauth-status-list/21/)). Neither draft publishes vectors for this, so these are visado's own.
+`vectors.json` tests step 7 of [draft-asor-wimse-agent-delegation-chain-04](https://datatracker.ietf.org/doc/draft-asor-wimse-agent-delegation-chain/04/) §6: each token's `status` reference is looked up in a Token Status List ([draft-ietf-oauth-status-list-22](https://datatracker.ietf.org/doc/draft-ietf-oauth-status-list/22/)). Neither draft publishes vectors for this, so these are visado's own.
 
 The file gives the verification time `now`, the verifier's `max_age` (how long a fetched list is trusted when its `ttl` is longer or absent), the enforcement point's `audience`, and two Ed25519 keys as JWKs: `chain_anchor` signs the Delegation Tokens and `status_list_anchor` signs the Status List Tokens.
 

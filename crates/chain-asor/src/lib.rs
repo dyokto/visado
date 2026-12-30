@@ -1,4 +1,4 @@
-//! Agent Delegation Chains, per draft-asor-wimse-agent-delegation-chain-03.
+//! Agent Delegation Chains, per draft-asor-wimse-agent-delegation-chain-04.
 //!
 //! A chain is a list of Delegation Tokens: RFC 9068 JWT access tokens in
 //! JCS form, each carrying one `agent_delegation` authorization detail, the
@@ -12,7 +12,7 @@
 //! Table 2 [`Outcome`].
 //!
 //! Step 7 reads `status.status_list` references (Token Status List,
-//! draft-ietf-oauth-status-list-21) from a [`StatusLists`] source, which
+//! draft-ietf-oauth-status-list-22) from a [`StatusLists`] source, which
 //! holds Status List Tokens a [`StatusListVerifier`] checked. A list that
 //! cannot be obtained, has expired, or has outlived its `ttl` (or the
 //! verifier's maximum age) is `status_unknown`; an `INVALID` or `SUSPENDED`

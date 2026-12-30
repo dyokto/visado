@@ -29,7 +29,8 @@ use std::fmt;
 pub enum Profile {
     /// draft-niyikiza-oauth-attenuating-agent-tokens-02.
     Aat02,
-    /// draft-asor-wimse-agent-delegation-chain-03.
+    /// draft-asor-wimse-agent-delegation-chain-03 and -04, which share the
+    /// token format.
     Asor03,
     /// The RFC 8693 `act` (actor) claim of an OAuth access token.
     Rfc8693Act,

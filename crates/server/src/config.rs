@@ -493,7 +493,7 @@ pub struct AatConfig {
 }
 
 /// asor delegation-chain verification
-/// (draft-asor-wimse-agent-delegation-chain-03).
+/// (draft-asor-wimse-agent-delegation-chain-04).
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AsorConfig {
@@ -512,7 +512,7 @@ pub struct AsorConfig {
 }
 
 /// The Token Status Lists the gate holds for step 7
-/// (draft-ietf-oauth-status-list-21).
+/// (draft-ietf-oauth-status-list-22).
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AsorStatusConfig {
