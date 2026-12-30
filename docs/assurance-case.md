@@ -1,6 +1,6 @@
 # Assurance case
 
-Why visado can be trusted to do the one thing it is for, and where that trust ends. Each claim points at the code, test or document that backs it. The threat analysis behind it is in [research/05-threats.md](research/05-threats.md); the pipeline is in [design.md](design.md).
+What visado protects against and what it does not, with the code, test or document that backs each claim. The threat analysis is in [research/05-threats.md](research/05-threats.md); the pipeline is in [design.md](design.md).
 
 ## What you can expect
 
@@ -38,13 +38,13 @@ Any failure along the way denies the request with a stable reason code. There is
 
 ## Secure design principles
 
-- **Fail closed.** Every error is a deny. The PDP client returns an error for a non-200 status, a non-boolean decision, a mismatched request id and a timeout (`crates/authzen/tests/http.rs`, `every_failure_is_an_error`).
-- **Least privilege.** The Transaction Token's scope is never wider than what was authorized, and chain authority only narrows (`chain.scope_escalation`, `chain.audience_widened`, `chain.exp_extended`). Replacement keeps `txn`, `sub` and `aud` and never widens scope.
-- **Complete mediation.** One `Check` call runs every step in order and stops at the first failure ([design.md](design.md#request-pipeline)).
-- **No trust from the token itself.** Keys come from configured JWKs, JWK sets and bundles per trust domain, never from a URL inside a token. Audience is an exact string match.
-- **Economy of mechanism.** No policy language and no token format of visado's own; published formats only ([scope.md](scope.md#principles)).
-- **Defence in depth for chains.** Each format crate verifies its chain by its own draft, then the format-neutral invariant engine checks it again, and the two must agree on every published vector ([design.md](design.md#3-delegation-chain)).
-- **Secure defaults.** Clock leeway defaults to 30 s and is capped at 60 s (`crates/credentials/src/lib.rs`). The chain view is off. Transaction Tokens live 60 s by default.
+- Fail closed: every error is a deny. The PDP client returns an error for a non-200 status, a non-boolean decision, a mismatched request id and a timeout (`crates/authzen/tests/http.rs`, `every_failure_is_an_error`).
+- Least privilege: the Transaction Token's scope is never wider than what was authorized, and chain authority only narrows (`chain.scope_escalation`, `chain.audience_widened`, `chain.exp_extended`). Replacement keeps `txn`, `sub` and `aud` and never widens scope.
+- Complete mediation: one `Check` call runs every step in order and stops at the first failure ([design.md](design.md#request-pipeline)).
+- Keys come from configured JWKs, JWK sets and bundles per trust domain, never from a URL inside a token. Audience is an exact string match.
+- Economy of mechanism: no policy language and no token format of visado's own; published formats only ([scope.md](scope.md#principles)).
+- Defence in depth for chains: each format crate verifies its chain by its own draft, then the format-neutral invariant engine checks it again, and the two must agree on every published vector ([design.md](design.md#3-delegation-chain)).
+- Secure defaults: clock leeway defaults to 30 s and is capped at 60 s (`crates/credentials/src/lib.rs`). The chain view is off. Transaction Tokens live 60 s by default.
 
 ## Common weaknesses countered
 

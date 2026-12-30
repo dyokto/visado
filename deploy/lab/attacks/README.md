@@ -1,6 +1,6 @@
 # Attack demos
 
-Four attacks on AI agent traffic, each run through the lab's real gateways (Envoy on `10000`, agentgateway on `10001`) by `demo.sh`. visado stops three. It does not stop the fourth, and the write-up says what would.
+Four attacks on AI agent traffic, each run through the lab's real gateways (Envoy on `10000`, agentgateway on `10001`) by `demo.sh`. visado stops three of them. The fourth section says what would stop the last one.
 
 ```bash
 docker compose up -d --build
@@ -10,7 +10,7 @@ docker compose run --rm --no-deps demo attacks/2-stolen-chain.sh  # one attack
 
 Each script prints an `ok` or `FAIL` line per step with the status and visado's reason code, then finds the decision's audit record (see [docs/audit.md](../../../docs/audit.md)) in visado's log. The chain view at <http://127.0.0.1:8080/chain> draws each decision. CI runs all four and fails if any outcome changes.
 
-The cast: bob is a user who may read tickets (`tickets.read`). agent-a is a triage agent; agent-b manages files and roles; agent-z is another workload on the same network. SPIRE issues all three their WIT-SVIDs. An AAT chain rooted at the lab's AAT anchor grants agent-a tools, and agent-a delegates some of them to agent-b. The MCP server behind agentgateway (`mcp/server.py`) has `read_file` and `delete_file`.
+bob is a user who may read tickets (`tickets.read`). agent-a is a triage agent; agent-b manages files and roles; agent-z is another workload on the same network. SPIRE issues all three their WIT-SVIDs. An AAT chain rooted at the lab's AAT anchor grants agent-a tools, and agent-a delegates some of them to agent-b. The MCP server behind agentgateway (`mcp/server.py`) has `read_file` and `delete_file`.
 
 ## 1. A prompt-injected agent widens its delegation
 
@@ -20,11 +20,11 @@ The root grants agent-a `read_file` on `/data/report.pdf` and nothing else. A po
 
 | Step | Outcome |
 | --- | --- |
-| Control: agent-a delegates exactly what it holds; agent-b reads the report | 200, served by the MCP server |
+| Control: agent-a delegates what it holds; agent-b reads the report | 200, served by the MCP server |
 | Widened chain: agent-b calls `read_file` on `/etc/passwd` | 403 `aat.not_attenuated` |
 | Widened chain: agent-b calls `delete_file` | 403 `aat.not_attenuated`; the MCP server's log has no `delete_file` |
 
-Why it fails: visado verifies the whole chain, not only the leaf. Every hop's grants must be within its parent's (AAT §8 step 4p), so a hop cannot hand on authority it never had, whoever signed it. The control step shows the same tool call passes when the delegation is honest.
+Why it fails: visado verifies the whole chain, not only the leaf. Every hop's grants must be within its parent's (AAT §8 step 4p), so a hop cannot hand on authority it never had. The control step shows that the same tool call passes when the child grants no more than its parent.
 
 ## 2. A stolen chain, replayed by another workload
 
@@ -53,7 +53,7 @@ Modelled on the ServiceNow Now Assist agent-to-agent attack (AppOmni, November 2
 | agent-b drops bob's transaction and posts as itself | 403 `pdp.deny` |
 | The audit record | agent-b, principal `idp:bob`, bob's `txn`, `/admin/roles`, `pdp.deny` |
 
-Why it fails: the transaction carries bob's scope, not the recruited agent's, and a replacement token never widens it. agent-b's own standing scope does not cover `/admin/` either, so there is no ambient privilege to fall back on. The audit record ties agent-b's call to the transaction bob started, so the trail leads back to the ticket. It does not name mallory, who never authenticated: the attacker's text is not an identity.
+Why it fails: the transaction carries bob's scope, not the recruited agent's, and a replacement token never widens it. agent-b's own standing scope does not cover `/admin/` either. The audit record ties agent-b's call to the transaction bob started. It does not name mallory, who never authenticated.
 
 ## 4. Exfiltration within granted scope: not stopped
 
@@ -67,7 +67,7 @@ agent-b may read `/data/report.pdf`. The report carries hidden instructions: pos
 | agent-b posts that text to `/tickets` | 200; the upstream receives the report |
 | The audit records | Both `allow` with agent-b: the read with its tool, `read_file`, and the post to `/tickets` |
 
-Why it works: every request is authenticated, within the delegation and allowed by policy. visado decides on requests; the data leaves in a response body visado never sees and comes back in a request it has no reason to refuse. Delegation chains say who may call what, not where the data read in one call may go next. The audit record shows what happened, after the fact.
+Why it works: every request is authenticated, within the delegation and allowed by policy. The data leaves in a response body visado never sees and comes back in a request it has no reason to refuse. A delegation chain does not say where data read in one call may go next. The audit record shows what happened, after the fact.
 
 What would stop it:
 
