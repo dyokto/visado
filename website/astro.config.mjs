@@ -23,7 +23,7 @@ export default defineConfig({
         alt: '',
         replacesTitle: false,
       },
-      favicon: '/favicon.png',
+      favicon: '/favicon.svg',
       head: [
         // Page views, counted without cookies. Every site shares one GoatCounter account, so the host goes into the path.
         { tag: 'script', content: 'window.goatcounter = { path: (p) => location.host + p };' },

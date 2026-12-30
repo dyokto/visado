@@ -1,5 +1,6 @@
 /*
- * visado site theme. One accent: the ink blue of the visado mark. Green and red are
+ * visado site theme. One accent: the pale blue of the visado walrus,
+ * darkened on light pages. Dark pages use the mark's burgundy. Green and red are
  * reserved for allow and deny, the way the lab reports them.
  */
 
@@ -10,31 +11,31 @@
   --sl-line-height: 1.65;
 
   /* Dark (Starlight's default theme). */
-  --sl-color-accent-low: #0f2347;
-  --sl-color-accent: #8ab4ff;
-  --sl-color-accent-high: #d6e4ff;
+  --sl-color-accent-low: #1d3a47;
+  --sl-color-accent: #9cc9dc;
+  --sl-color-accent-high: #dceef5;
   --sl-color-white: #e6edf3;
   --sl-color-gray-1: #d0d7de;
   --sl-color-gray-2: #b1bac4;
   --sl-color-gray-3: #8d96a0;
   --sl-color-gray-4: #6e7681;
-  --sl-color-gray-5: #30363d;
-  --sl-color-gray-6: #161b22;
-  --sl-color-black: #0d1117;
+  --sl-color-gray-5: #4a2f35;
+  --sl-color-gray-6: #25141a;
+  --sl-color-black: #160b0e;
 
   --v-allow: #4ac17e;
   --v-allow-ink: #8ee0b0;
   --v-deny: #f0716a;
   --v-deny-ink: #ffaba5;
   --v-stamp: #f07167;
-  --v-rule: #262c34;
-  --v-panel: #11161d;
+  --v-rule: #3a2329;
+  --v-panel: #1d1013;
 }
 
 :root[data-theme='light'] {
-  --sl-color-accent-low: #e3ebfa;
-  --sl-color-accent: #0b3d91;
-  --sl-color-accent-high: #072a66;
+  --sl-color-accent-low: #e2eff5;
+  --sl-color-accent: #26627c;
+  --sl-color-accent-high: #17414f;
   --sl-color-white: #161e25;
   --sl-color-gray-1: #232d36;
   --sl-color-gray-2: #38444f;
