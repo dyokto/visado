@@ -1,4 +1,6 @@
-<img src="https://raw.githubusercontent.com/dyokto/.github/main/assets/projects/visado.png" width="96" alt="visado">
+<!-- site:skip -->
+<img src="https://raw.githubusercontent.com/dyokto/.github/main/assets/projects/visado.png" alt="visado" width="150" align="right">
+<!-- /site:skip -->
 
 # visado
 
