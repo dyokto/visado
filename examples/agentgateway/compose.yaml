@@ -36,7 +36,7 @@ services:
       keycloak-jwks: { condition: service_completed_successfully }
 
   pdp:
-    image: ghcr.io/dyokto/opa-authzen-plugin:0.14.0
+    image: ghcr.io/dyokto/opa-authzen-plugin:0.14.1
     command: [run, --server, --addr=0.0.0.0:8181, --config-file=/config.yaml, /policy/]
     volumes:
       - ./pdp.yaml:/config.yaml:ro
