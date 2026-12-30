@@ -80,6 +80,7 @@ function transform(text, page) {
   const body = [];
   let inFence = false;
   let alert = null;
+  let dropping = false;
 
   for (const line of lines) {
     if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
@@ -87,6 +88,16 @@ function transform(text, page) {
       body.push(line);
       continue;
     }
+    // <!-- site:skip --> ... <!-- /site:skip --> is shown on GitHub only.
+    if (/^<!--\s*site:skip\s*-->\s*$/.test(line)) {
+      dropping = true;
+      continue;
+    }
+    if (/^<!--\s*\/site:skip\s*-->\s*$/.test(line)) {
+      dropping = false;
+      continue;
+    }
+    if (dropping) continue;
     const h1 = /^# (.+)$/.exec(line);
     if (h1 && body.every((l) => l.trim() === '')) {
       title ??= h1[1].trim();
