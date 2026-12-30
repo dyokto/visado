@@ -26,4 +26,6 @@ Needs python3, cargo and network access to pypi.org.
 
 Every rejection agrees on the Table 2 outcome name too (`not_narrower`, `principal_altered`, `par_hash_mismatch`, `depth_invalid`, `signature_invalid`, `expired`, `audience_mismatch`, `ceiling_exceeded`, `scope_not_granted`).
 
-A.9: attenu-guard signs and verifies Ed25519 as `"alg": "EdDSA"` (`wire.py`, `Ed25519Signer.alg`); visado rejects it as `signature_invalid` because Section 3 requires a fully-specified algorithm (RFC 9864). The draft's Section 11 already records this, so it is not reported again.
+A.9: attenu-guard signs and verifies Ed25519 as `"alg": "EdDSA"` (`wire.py`, `Ed25519Signer.alg`); visado rejects it as `signature_invalid` because Section 3 requires a fully-specified algorithm (RFC 9864). The -03's Section 11 already records this, so it is not reported again.
+
+These runs have not been repeated for the -04, which keeps the token format. Its Section 11 says attenu-guard 0.23.0 signs as `Ed25519` under this profile, and that the draft's author ran this harness against 0.23.0 with nine of nine chains agreeing in each direction.

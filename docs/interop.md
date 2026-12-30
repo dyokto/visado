@@ -48,7 +48,7 @@ Section numbers are the pinned revision. File and line references are in the oth
 
 | # | Finding | Evidence | Class |
 | --- | --- | --- | --- |
-| asor-1 | attenu-guard signs and verifies Ed25519 as `"alg": "EdDSA"`; visado rejects it as `signature_invalid` | §3 and step 1 of §6 (fully-specified algorithm, RFC 9864); attenu-guard `wire.py` `Ed25519Signer.alg`. The draft's §11 already says so | other side, known |
+| asor-1 | attenu-guard signs and verifies Ed25519 as `"alg": "EdDSA"`; visado rejects it as `signature_invalid` | §3 and step 1 of §6 (fully-specified algorithm, RFC 9864); attenu-guard `wire.py` `Ed25519Signer.alg`. The -03's §11 already says so; the -04's §11 says attenu-guard 0.23.0 signs as `Ed25519` under this profile | other side, known |
 
 The rows of SPEC-MAP.md "asor: known divergences and choices" where visado and attenu-guard differ on inputs no vector covers still stand; none came up in these runs.
 

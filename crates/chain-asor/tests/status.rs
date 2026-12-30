@@ -476,7 +476,7 @@ fn build() -> Value {
     json!({
         "format": "visado-asor-status-vectors/v1",
         "suite": "asor-status",
-        "spec": "draft-asor-wimse-agent-delegation-chain-03 §6 step 7, with draft-ietf-oauth-status-list-21",
+        "spec": "draft-asor-wimse-agent-delegation-chain-04 §6 step 7, with draft-ietf-oauth-status-list-22",
         "now": NOW,
         "max_age": MAX_AGE,
         "audience": AUD,

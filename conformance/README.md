@@ -22,8 +22,8 @@ Some negative tokens have more than one defect (an `exp` before `iat` is also in
 | --- | --- |
 | [txn-token/vectors.json](txn-token/vectors.json) | draft-ietf-oauth-transaction-tokens-11: 7 valid and 27 negative tokens (Ed25519, ES256, RS256, `aud` arrays) and four rejected keys (RSA under 2048 bits; RSA exponents 1, 3 and an even one) |
 | [aat/aat-jws-vectors.json](aat/aat-jws-vectors.json) | draft-niyikiza-oauth-attenuating-agent-tokens-02 (third-party suite in its own format; see [aat/README.md](aat/README.md)) |
-| [asor/vectors/](asor/vectors/) | draft-asor-wimse-agent-delegation-chain-03 (third-party set in its own format, one file per vector; see [asor/README.md](asor/README.md)) |
-| [asor-status/vectors.json](asor-status/vectors.json) | Step 7 of draft-asor-wimse-agent-delegation-chain-03 with draft-ietf-oauth-status-list-21 (visado's own format and cases; see [asor-status/README.md](asor-status/README.md)) |
+| [asor/vectors/](asor/vectors/) | draft-asor-wimse-agent-delegation-chain-04 (third-party set in its own format, one file per vector; see [asor/README.md](asor/README.md)) |
+| [asor-status/vectors.json](asor-status/vectors.json) | Step 7 of draft-asor-wimse-agent-delegation-chain-04 with draft-ietf-oauth-status-list-22 (visado's own format and cases; see [asor-status/README.md](asor-status/README.md)) |
 | [act/vectors.json](act/vectors.json) | RFC 8693 §4.1 `act` claim (visado's own format and cases, with the claim sets of the RFC's Figures 5 and 6; see [act/README.md](act/README.md)) |
 | [ssf/vectors.json](ssf/vectors.json) | OpenID SSF 1.0, CAEP 1.0 and RISC 1.0 (final), RFC 8417 and RFC 9493: receiving Security Event Tokens (visado's own format and cases; see [ssf/README.md](ssf/README.md)) |
 | [chain-invariants/vectors.json](chain-invariants/vectors.json) | visado's invariant engine and authority algebras over normalized chains of all three formats (visado's own format and cases; see [chain-invariants/README.md](chain-invariants/README.md)) |

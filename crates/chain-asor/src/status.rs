@@ -1,4 +1,4 @@
-//! Step 7: Token Status Lists (draft-ietf-oauth-status-list-21).
+//! Step 7: Token Status Lists (draft-ietf-oauth-status-list-22).
 //!
 //! A Delegation Token may carry `status.status_list` with an index `idx` and
 //! a `uri`. The verifier looks the index up in the Status List Token for that

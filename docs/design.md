@@ -1,6 +1,6 @@
 # Design (draft)
 
-Status: v0.4.0. Steps 1 to 6 are implemented: caller authentication by WIT with WPT or HTTP signatures, mTLS, JWT-SVID and OAuth access tokens, bearer or DPoP-bound; AAT, asor-03 and RFC 8693 `act` chains (decoders and per-format checks, then the format-neutral invariant engine and an authority algebra per detail type); audit events, OpenTelemetry spans and the chain view; revocations received as OpenID Shared Signals. Items marked Open need a decision before the code that depends on them.
+Steps 1 to 6 are implemented: caller authentication by WIT with WPT or HTTP signatures, mTLS, JWT-SVID and OAuth access tokens, bearer or DPoP-bound; AAT, asor-04 and RFC 8693 `act` chains (decoders and per-format checks, then the format-neutral invariant engine and an authority algebra per detail type); audit events, OpenTelemetry spans and the chain view; revocations received as OpenID Shared Signals. Items marked Open need a decision before the code that depends on them.
 
 ## Request pipeline
 
@@ -69,7 +69,7 @@ Three layers, so a new draft is a new plugin:
 
 `del_max_depth` means different things in the two drafts, so the engine reads `Hop::max_depth` per profile, fixed by the profile rather than configured, and the audit record of an accepted chain names it (`depth_semantics`):
 
-- `AsorStrict` (asor-03): only the first hop's bound limits the chain. `Hop::max_depth` is `DT_0.del_max_depth - 1` on every hop; every depth must be at most it.
+- `AsorStrict` (asor-04): only the first hop's bound limits the chain. `Hop::max_depth` is `DT_0.del_max_depth - 1` on every hop; every depth must be at most it.
 - `AatHolderCap` (AAT-02): every hop carries its own cap. Each depth is at most its hop's `max_depth`, and no hop raises its parent's.
 - `Uncapped` (RFC 8693 `act`): no per-hop bound; the adapter's `max_actors` and the engine's 32 hops apply.
 
@@ -90,7 +90,7 @@ Only `Verified` hops are used for authorization, and only when `holder_proof` is
 Order of formats:
 
 1. AAT (draft-niyikiza-oauth-attenuating-agent-tokens-02): 229 published vectors, and each hop is signed by the parent's `cnf` key.
-2. asor (draft-asor-wimse-agent-delegation-chain-03): 36 published vectors; every hop is signed by a trust anchor, the leaf key is proven with DPoP, and each `status` reference is checked against a Token Status List the gate holds.
+2. asor (draft-asor-wimse-agent-delegation-chain-04): 39 published vectors; every hop is signed by a trust anchor, the leaf key is proven with DPoP, and each `status` reference is checked against a Token Status List the gate holds.
 3. RFC 8693 `act` adapter: the actors of a verified access token's `act` claim, signed by its issuer. The current actor is `Verified` once it is bound to the authenticated caller; prior actors stay `Declared` and never reach the PDP, as RFC 8693 §4.1 requires. Its actors have no key; the gate reads the chain only from a user token bound to a WIT caller, or from a DPoP-bound access token, so the caller proved possession of a key for the request and `holder_proof` is true there.
 4. Delegate SD-JWT once it has vectors.
 
