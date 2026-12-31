@@ -29,6 +29,8 @@ visado is an ext_authz service for AI agent traffic that runs behind Envoy, Isti
 
 It follows the composition in [draft-ietf-wimse-aims](https://datatracker.ietf.org/doc/draft-ietf-wimse-aims/). It does not issue identities, log users in, evaluate policy or route traffic; see [docs/scope.md](docs/scope.md).
 
+If your requests have no delegation chain and checking a bearer JWT is enough, [portero](https://github.com/dyokto/portero) is simpler, and also works with Traefik, nginx and Caddy.
+
 ## Components
 
 | Component | Spec | Status |
