@@ -16,7 +16,7 @@ How visado chooses, pins and updates what it depends on.
 
 ## Updating
 
-- Dependabot opens weekly pull requests for Cargo, GitHub Actions, the website's npm packages and Docker images ([.github/dependabot.yml](../.github/dependabot.yml)). Minor and patch updates are grouped. [A workflow](../.github/workflows/dependabot-auto-merge.yml) merges them once CI passes; major updates, 0.x minors and changes under `.github/` wait for a maintainer.
+- Dependabot opens weekly pull requests for Cargo, GitHub Actions, the website's npm packages and Docker images ([.github/dependabot.yml](../.github/dependabot.yml)). Minor and patch updates are grouped. [A workflow](../.github/workflows/dependabot-auto-merge.yml) merges every update, majors included, once CI passes.
 - Every update goes through the same CI as any other change, including `cargo deny check` for advisories, yanked crates, licenses and sources.
 - A RustSec advisory against a dependency is fixed by an update or, if none exists, recorded in `deny.toml` with the reason and the advisory ID.
 - A release goes out at least every six weeks, even if it only carries dependency updates ([RELEASING.md](../RELEASING.md)).
